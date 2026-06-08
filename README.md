@@ -283,6 +283,115 @@ cd frontend && npm test
 
 ---
 
+## ❓ FAQ
+
+<details open>
+<summary><b>Why do the models see each other's answers <i>anonymously</i>?</b></summary>
+
+<br>
+
+This is the core idea. If a model knew a peer answer came from "GPT-5" or "Claude," it could defer to a reputation instead of evaluating the argument — or recognize and double down on its *own* previous answer. Anonymity forces every member to **argue from substance, not brand**.
+
+The mechanics: each round, the anonymizer builds a *fresh* `member_id → label` map (e.g. `m1→C, m2→A, m3→B`) with a random shuffle, and replaces the reader's own entry with **"You"**. So a member sees *"You said X. Member A said Y. Member B said Z."* — and because labels are **reshuffled every round**, no model can track a persistent rival across the debate. The real mapping is stored for audit, surfaced by a **"show real names"** toggle in the UI.
+
+</details>
+
+<details>
+<summary><b>Why a debate at all — why not just ask one model, or show all answers side by side?</b></summary>
+
+<br>
+
+A single model gives you one confident answer, including when it's confidently wrong. Asking several and reading them side by side is better, but it dumps the reconciliation work on *you* — and it never surfaces *why* they disagree. The debate makes the models do that work: they must engage each other's specific claims, defend or revise their positions, and the system measures whether they actually converge. You get a reasoned consensus (or a clearly-labeled disagreement), not a pile of essays.
+
+</details>
+
+<details>
+<summary><b>How does the council decide when to stop debating?</b></summary>
+
+<br>
+
+After every round the orchestrator checks three stop conditions:
+
+1. **Unanimous agreement** — every member votes that it agrees with the consensus.
+2. **Stagnation** — positions stop moving (each member's answer is ≥ 0.92 textually similar to its previous round). More debate won't help, so it halts.
+3. **Round cap** — a configurable `max_rounds` ceiling (default 10) so it can never loop forever or burn unbounded tokens.
+
+</details>
+
+<details>
+<summary><b>What's the "chair," and when does it step in?</b></summary>
+
+<br>
+
+If the council hits the round cap or stagnates *without* reaching unanimous agreement, a configurable **chair model** reads the full transcript and writes the single strongest answer — plus a clean **minority-view section** that preserves the dissent rather than papering over it. If the members *do* reach consensus, there's no chair step; the agreed answer stands.
+
+</details>
+
+<details>
+<summary><b>Won't the models just agree with each other (groupthink)?</b></summary>
+
+<br>
+
+Several design choices push against it: you can seat models with deliberately opposing **roles** (e.g. skeptic vs. advocate) and different **temperatures** to seed real disagreement; a member that disagrees is *required to cite the specific peer claim* it rejects, not just vibe-dissent; each contribution carries a **confidence score**; and the anonymization removes the authority bias that makes models cave to a "famous" peer. The council also won't stop early unless agreement is *genuine* (unanimous) or progress has truly **stagnated**.
+
+</details>
+
+<details>
+<summary><b>Can the same model sit on the council more than once?</b></summary>
+
+<br>
+
+Yes — and it's a feature. You can add the same model multiple times with different **roles** and **temperatures**, e.g. one Claude seat as a cautious skeptic at temp 0.4 and another as a bold advocate at temp 1.2. Each seat gets a stable `member_id`, so they're tracked independently throughout the debate.
+
+</details>
+
+<details>
+<summary><b>Is this actually more accurate — and is it worth the extra cost?</b></summary>
+
+<br>
+
+It's a **quality-over-speed** tool, not a replacement for a quick one-shot prompt. Multiple independent models plus adversarial critique tend to catch errors and unstated assumptions a single pass misses, and you see each member's confidence and any dissent so you can judge for yourself. The trade-off is honest: it costs more tokens and wall-clock time, so it's meant for *important* questions — architecture decisions, research, high-stakes calls — not "what's the capital of France." Every run reports its full token and USD cost.
+
+</details>
+
+<details>
+<summary><b>Does any of my data leave my machine?</b></summary>
+
+<br>
+
+The app runs entirely on `localhost`. The *only* outbound traffic is the API calls to the LLM providers **you** enable — and you can avoid even that by running fully local with Ollama. Your API keys live in `data/secrets.env` (gitignored, `chmod 0600`) and are used solely to make those calls. There is **no telemetry**.
+
+</details>
+
+<details>
+<summary><b>Can I run it for free / fully offline?</b></summary>
+
+<br>
+
+Yes. Point it at a local **Ollama** instance and the council runs with zero API keys and zero cost — every model call stays on your hardware. You can also mix local and hosted models in the same council.
+
+</details>
+
+<details>
+<summary><b>How does it handle PDFs, documents, and images?</b></summary>
+
+<br>
+
+Uploaded **PDF / DOCX / HTML** files are extracted to text and shared with every member. For images, a **vision pre-pass** runs first: a vision-capable model describes each image, and that description is injected into the prompt — so even text-only models can reason over visual content.
+
+</details>
+
+<details>
+<summary><b>Why "Knights of the Round Table"?</b></summary>
+
+<br>
+
+The Round Table had no head — every knight sat as an equal. That's exactly the model here: anonymized peers debating on equal footing, with no single voice automatically outranking the others.
+
+</details>
+
+---
+
 ## 🗺️ Roadmap
 
 - [ ] **Continue from a previous council** — seed a new session with a past debate as context.
