@@ -1,0 +1,22 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+*.egg-info/
+
+# Node / frontend build
+node_modules/
+dist/
+build/
+
+# Editors / OS
+.idea/
+.vscode/
+.DS_Store
+
+# Local data — track only the placeholder and sanitized examples;
+# ignore real configs, secrets, the SQLite DB, and uploads.
+data/*
+!data/.keep
+!data/*.example

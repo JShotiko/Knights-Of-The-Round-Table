@@ -1,0 +1,40 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "knights-of-the-round-table"
+version = "0.1.0"
+description = "Local LLM council web app"
+requires-python = ">=3.14"
+dependencies = [
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.32",
+    "anthropic>=0.40",
+    "openai>=1.50",
+    "google-genai>=0.7",
+    "pymupdf>=1.24",
+    "python-docx>=1.1",
+    "httpx>=0.28",
+    "jinja2>=3.1",
+    "pydantic>=2.9",
+    "python-multipart>=0.0.18",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.3",
+    "pytest-asyncio>=0.24",
+    "pytest-mock>=3.14",
+    "httpx>=0.28",
+]
+
+[project.scripts]
+knights = "knights.main:main"
+
+[tool.setuptools.packages.find]
+include = ["knights*"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]

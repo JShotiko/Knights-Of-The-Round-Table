@@ -1,0 +1,25 @@
+[models."claude-opus-4-7"]
+provider = "anthropic"
+enabled = true
+default_in_council = true
+
+[models."gpt-5"]
+provider = "openai"
+enabled = true
+default_in_council = true
+
+[models."gemini-2.5-pro"]
+provider = "google"
+enabled = true
+default_in_council = true
+
+[models."grok-4"]
+provider = "xai"
+enabled = true
+default_in_council = true
+
+[council]
+max_rounds = 10
+stagnation_threshold = 0.92
+chair_model = "claude-opus-4-7"
+default_normalize_mode = "normalize"

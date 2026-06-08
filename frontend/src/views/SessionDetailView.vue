@@ -1,0 +1,675 @@
+<script setup>
+import { ref, onMounted, onBeforeUnmount, computed, watch } from 'vue'
+import { useRouter } from 'vue-router'
+import { useSessionStore } from '../stores/session'
+import { useSessionsStore } from '../stores/sessions'
+import { useSessionStream } from '../composables/useSessionStream'
+import { api } from '../api'
+import Round from './session/Round.vue'
+import InFlightRound from './session/InFlightRound.vue'
+import Synthesis from './session/Synthesis.vue'
+import CostFooter from './session/CostFooter.vue'
+import ResultBanner from './session/ResultBanner.vue'
+import MemberTrajectory from './session/MemberTrajectory.vue'
+import CollapsibleSection from './session/CollapsibleSection.vue'
+import ClarificationInput from './session/ClarificationInput.vue'
+import FirstOpinionView from './session/FirstOpinionView.vue'
+import VisionSummaryPanel from './session/VisionSummaryPanel.vue'
+
+const props = defineProps({ id: { type: String, required: true } })
+const router = useRouter()
+const store = useSessionStore()
+const sidebarStore = useSessionsStore()
+
+// Default ON: show real model names on round tabs and contribution badges.
+// The anonymized A/B/C labels are an LLM-debate-time property — meaningful
+// to the models during the round (so they can't play favorites) but pure
+// noise to the user viewing the post-debate transcript. The toggle lets the
+// user flip back to A/B/C if they want to see what each model saw.
+const showRealNames = ref(true)
+const stopping = ref(false)
+const rerunning = ref(false)
+const activeRound0Member = ref(null)
+
+// Expand/Collapse all toggle for the collapsible sections below.
+// null = sections keep their individual state; true/false force-syncs them.
+const forceCollapse = ref(null)
+function expandAll()   { forceCollapse.value = true;  setTimeout(() => forceCollapse.value = null, 50) }
+function collapseAll() { forceCollapse.value = false; setTimeout(() => forceCollapse.value = null, 50) }
+
+// Which round will a clarification submitted RIGHT NOW apply to?
+// If a round is currently streaming, the in-flight round is locked with its
+// prompt — clarification queues for the NEXT round. Otherwise (between
+// rounds, or before round 1 starts) it targets total_rounds + 1.
+const nextRoundForClarification = computed(() => {
+  if (store.inFlightRound !== null) return store.inFlightRound + 1
+  return (store.session?.total_rounds || 0) + 1
+})
+
+let sse = null
+function attachSSE() {
+  if (sse) return
+  sse = useSessionStream(props.id, store, sidebarStore)
+}
+
+onMounted(async () => {
+  await store.load(props.id)
+  if (store.session?.status === 'running') {
+    attachSSE()
+  }
+  // Pick a default tab so the round-0 panel isn't hidden during streaming.
+  // Prefer the first persisted opinion (existing sessions); fall back to the
+  // member_id_to_model order (fresh sessions where no opinion has streamed yet).
+  if (store.firstOpinions.length > 0) {
+    activeRound0Member.value = store.firstOpinions[0].member_id
+  } else {
+    const ids = Object.keys(store.memberIdToModel)
+    if (ids.length > 0) activeRound0Member.value = ids[0]
+  }
+})
+
+// If member_id_to_model populates AFTER mount (e.g. session.load completes
+// late), pick a default tab the moment we have one — otherwise the user
+// stares at hidden panels while tokens stream into liveBuffers.
+//
+// Watch a stable signature (string of keys) instead of `Object.keys(...)`
+// directly: the latter returns a fresh array every dep-tracking pass and
+// would re-fire the watcher on every getter re-run. `|` is safe as the
+// separator because member ids are server-generated (`m1, m2, ...`).
+watch(
+  () => Object.keys(store.memberIdToModel).join('|'),
+  () => {
+    if (activeRound0Member.value !== null) return
+    const ids = Object.keys(store.memberIdToModel)
+    if (ids.length > 0) activeRound0Member.value = ids[0]
+  },
+)
+
+onBeforeUnmount(() => {
+  sse?.close()
+  store.reset()
+})
+
+// If the route id changes (router reuse), reload. Vue Router reuses the
+// component when only :id changes — onBeforeUnmount does NOT fire — so
+// reset the store explicitly to drop session-A's transient state
+// (synthesisError banner, liveBuffers, etc.) before loading session B.
+watch(() => props.id, async (newId) => {
+  sse?.close(); sse = null
+  store.reset()
+  await store.load(newId)
+  if (store.session?.status === 'running') attachSSE()
+  activeRound0Member.value = null
+})
+
+const exportUrl = computed(() => api.exportUrl(props.id))
+
+async function stop() {
+  stopping.value = true
+  try {
+    await api.stopCouncil(props.id)
+  } finally {
+    stopping.value = false
+  }
+}
+
+async function rerun() {
+  rerunning.value = true
+  try {
+    const res = await api.rerunSession(props.id)
+    sidebarStore.refresh()
+    router.push(`/sessions/${res.session_id}`)
+  } catch (e) {
+    rerunning.value = false
+    alert(`Re-run failed: ${e.message}`)
+  }
+}
+
+// First-opinion live content for streaming during round 0:
+// Show the persisted content if available, otherwise the live buffer.
+function round0Content(memberId) {
+  const persisted = store.firstOpinions.find(o => o.member_id === memberId)
+  if (persisted && persisted.content) return persisted.content
+  return store.liveBuffers[`${memberId}::0`] || ''
+}
+
+const round0Members = computed(() => {
+  return Object.entries(store.memberIdToDisplay).map(([mid, display]) => ({
+    member_id: mid, model: display,
+  }))
+})
+</script>
+
+<template>
+  <div v-if="store.loading && !store.session" class="empty">Loading session...</div>
+  <div v-else-if="store.error && !store.session" class="error-banner">{{ store.error }}</div>
+
+  <template v-else-if="store.session">
+    <header class="session-header">
+      <div class="title-row">
+        <h2>{{ store.session.title || (store.session.query.length > 80 ? store.session.query.slice(0, 80) + '…' : store.session.query) }}</h2>
+        <div class="actions">
+          <button
+            v-if="store.session.status === 'running'"
+            class="stop-btn"
+            :disabled="stopping"
+            @click="stop"
+          >
+            {{ stopping ? 'Stopping...' : 'Stop' }}
+          </button>
+          <a :href="exportUrl" class="export-btn">Export Markdown</a>
+          <button class="rerun-btn" :disabled="rerunning" @click="rerun">
+            {{ rerunning ? 'Re-running...' : 'Re-run' }}
+          </button>
+        </div>
+      </div>
+      <p class="meta">
+        <span class="status-pill" :class="`status-${store.session.status}`">{{ store.session.status }}</span>
+        <span v-if="store.session.stop_reason && store.session.status !== 'running'">
+          · {{ store.session.stop_reason }}
+        </span>
+        · {{ store.session.created_at.slice(0, 19).replace('T', ' ') }}
+      </p>
+      <details v-if="store.session.query.length > 80" class="full-prompt">
+        <summary>Show full prompt</summary>
+        <pre>{{ store.session.query }}</pre>
+      </details>
+      <details v-if="Object.keys(store.session.roles || {}).length > 0" class="role-block">
+        <summary>Member roles</summary>
+        <ul>
+          <li v-for="(role, mid) in store.session.roles" :key="mid">
+            <code>{{ store.memberIdToModel[mid] || mid }}</code> →
+            <span class="role-name">{{ role }}</span>
+            <span v-if="store.session.temperatures && store.session.temperatures[mid] !== undefined"
+                  class="temp-tag">temp {{ store.session.temperatures[mid] }}</span>
+          </li>
+        </ul>
+      </details>
+    </header>
+
+    <ResultBanner
+      :session="store.session"
+      :rounds="store.rounds"
+      :synthesis="store.synthesis"
+      :member-id-to-model="store.memberIdToDisplay"
+    />
+
+    <div v-if="store.synthesisError" class="error-banner synthesis-error">
+      <strong>Synthesis failed:</strong> {{ store.synthesisError }}
+      <span class="meta">— the debate transcript is preserved; you can re-run to retry the chair.</span>
+    </div>
+
+    <section v-if="store.clarifications.length > 0" class="active-clarifications">
+      <header>
+        <strong>💬 Your clarifications in this debate</strong>
+        <span class="meta">
+          ({{ store.clarifications.length }}) — these are injected into every round prompt
+          from <code>{{ store.clarifications[0]?.round_index }}</code> onward
+        </span>
+      </header>
+      <ul>
+        <li v-for="c in store.clarifications" :key="c.id">
+          <span class="round-tag" :class="{ pending: c.round_index > (store.session.total_rounds || 0) }">
+            {{ c.round_index > (store.session.total_rounds || 0)
+                ? `queued for round ${c.round_index}`
+                : `applied from round ${c.round_index}` }}
+          </span>
+          <span class="text">{{ c.text }}</span>
+        </li>
+      </ul>
+    </section>
+
+    <ClarificationInput
+      v-if="store.session.status === 'running'"
+      :session-id="store.session.id"
+      :next-round="nextRoundForClarification"
+    />
+
+    <div class="section-toolbar">
+      <button type="button" class="toolbar-btn" @click="expandAll">Expand all</button>
+      <button type="button" class="toolbar-btn" @click="collapseAll">Collapse all</button>
+      <button
+        type="button"
+        class="show-real-toggle toolbar-btn"
+        :class="{ active: showRealNames }"
+        @click="showRealNames = !showRealNames"
+      >
+        {{ showRealNames ? 'Show debate labels (A/B/C)' : 'Show real model names' }}
+      </button>
+    </div>
+
+    <CollapsibleSection
+      v-if="store.sessionFiles.length > 0"
+      title="Attached files"
+      :badge="`${store.sessionFiles.length} file${store.sessionFiles.length === 1 ? '' : 's'}`"
+      :force-open="forceCollapse"
+    >
+      <ul class="files-list">
+        <li v-for="f in store.sessionFiles" :key="f.filename">
+          <code>{{ f.original_name }}</code>
+          <span class="meta">({{ f.mime }}, {{ f.size_bytes }} bytes)</span>
+        </li>
+      </ul>
+      <p class="meta">Mode: {{ store.session.normalize_mode }}</p>
+    </CollapsibleSection>
+
+    <!-- Vision pre-pass panel: shown live while images are being described,
+         and as a persisted block afterward so the user can see what the
+         council "saw" before the debate. Hidden when there are no images. -->
+    <VisionSummaryPanel
+      :running="store.visionRunning"
+      :vision-model="store.visionModel"
+      :image-sources="store.visionImageSources"
+      :finished-sources="store.visionFinishedSources"
+      :live-summaries="store.visionLiveSummaries"
+      :summaries="store.visionSummaries"
+    />
+
+    <!-- Static First Opinions tabs render only once round 0 has produced
+         persisted opinions. While round 0 is streaming the InFlightRound
+         panel below takes over so the user can see which model is working
+         right now and watch its tokens land. -->
+    <CollapsibleSection
+      v-if="store.firstOpinions.length > 0"
+      title="First Opinions"
+      :badge="`${round0Members.length} member${round0Members.length === 1 ? '' : 's'}`"
+      :force-open="forceCollapse"
+    >
+      <div class="tabs">
+        <button
+          v-for="m in round0Members"
+          :key="m.member_id"
+          type="button"
+          class="tab"
+          :class="{ active: m.member_id === activeRound0Member }"
+          @click="activeRound0Member = m.member_id"
+        >
+          <code>{{ m.model }}</code>
+        </button>
+      </div>
+      <div v-for="m in round0Members" :key="m.member_id" class="tab-panel" v-show="m.member_id === activeRound0Member">
+        <FirstOpinionView :content="round0Content(m.member_id)" />
+      </div>
+    </CollapsibleSection>
+
+    <!-- In-flight round panel stays OUTSIDE collapsible — must always be
+         visible during streaming. Covers round 0 (first opinions) when no
+         persisted opinions exist yet, and any subsequent round whose index
+         is past the last persisted round. -->
+    <InFlightRound
+      v-if="store.inFlightRound !== null
+            && (
+              (store.inFlightRound === 0 && store.firstOpinions.length === 0)
+              || store.inFlightRound > (store.rounds[store.rounds.length - 1]?.index ?? 0)
+            )"
+      :round-index="store.inFlightRound"
+      :member-id-to-model="store.memberIdToDisplay"
+      :finished-members="store.finishedMembersThisRound"
+      :member-errors="store.memberErrorsThisRound"
+      :live-buffers="store.liveBuffers"
+    />
+
+    <CollapsibleSection
+      v-for="round in store.rounds"
+      :key="round.index"
+      :title="`Round ${round.index}`"
+      :badge="`${round.contributions.length} contribution${round.contributions.length === 1 ? '' : 's'}`"
+      :force-open="forceCollapse"
+    >
+      <div
+        v-for="c in store.clarifications.filter(x => x.round_index === round.index)"
+        :key="`clarif-${c.id}`"
+        class="clarif-marker"
+      >
+        <strong>💬 You added before round {{ c.round_index }}:</strong>
+        <span>{{ c.text }}</span>
+      </div>
+      <Round
+        :round="round"
+        :show-real-names="showRealNames"
+        :member-id-to-model="store.memberIdToDisplay"
+      />
+    </CollapsibleSection>
+
+    <CollapsibleSection
+      v-if="store.synthesis || store.synthesisStream"
+      title="Synthesis"
+      :force-open="forceCollapse"
+    >
+      <Synthesis
+        :synthesis="store.synthesis"
+        :live-stream="store.synthesisStream"
+        :stop-reason="store.session.stop_reason"
+      />
+    </CollapsibleSection>
+
+    <CollapsibleSection
+      v-if="store.rounds.length > 0 || store.firstOpinions.length > 0"
+      title="Member trajectory"
+      :force-open="forceCollapse"
+    >
+      <MemberTrajectory
+        :first-opinions="store.firstOpinions"
+        :rounds="store.rounds"
+        :member-id-to-model="store.memberIdToDisplay"
+        :roles="store.session.roles || {}"
+      />
+    </CollapsibleSection>
+
+    <CollapsibleSection
+      title="Cost & tokens"
+      :badge="`$${(store.session.total_cost_usd || 0).toFixed(4)}`"
+      :force-open="forceCollapse"
+    >
+      <CostFooter
+        :per-member="store.perMember"
+        :total-tokens-in="store.totalTokensIn"
+        :total-tokens-out="store.totalTokensOut"
+        :total-cost-usd="store.session.total_cost_usd"
+      />
+    </CollapsibleSection>
+  </template>
+</template>
+
+<style scoped>
+.empty { color: var(--text-faint); font-style: italic; padding: 2rem; text-align: center; }
+
+.error-banner {
+  padding: 0.75rem 1rem;
+  background: var(--danger-soft);
+  color: var(--danger);
+  border: 1px solid var(--danger);
+  border-radius: 8px;
+  margin: 1rem 0;
+}
+
+.session-header { margin-bottom: 1rem; }
+
+.active-clarifications {
+  background: var(--surface);
+  border: 1px solid var(--primary-soft);
+  border-radius: 10px;
+  padding: 0.85rem 1.1rem;
+  margin: 1rem 0;
+  box-shadow: var(--shadow-sm);
+}
+.active-clarifications header {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.55rem;
+}
+.active-clarifications header strong { color: var(--primary); font-size: 0.95rem; }
+.active-clarifications header .meta { color: var(--text-muted); font-size: 0.82rem; }
+.active-clarifications header code {
+  background: var(--surface-2);
+  padding: 0.05rem 0.35rem;
+  border-radius: 4px;
+  font-size: 0.78rem;
+}
+.active-clarifications ul { list-style: none; padding: 0; margin: 0; }
+.active-clarifications li {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  padding: 0.5rem 0.75rem;
+  background: var(--surface-2);
+  border-radius: 8px;
+  margin-bottom: 0.4rem;
+}
+.active-clarifications .round-tag {
+  background: var(--success-soft);
+  color: var(--success);
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 0.15rem 0.55rem;
+  border-radius: 999px;
+  flex-shrink: 0;
+  text-transform: lowercase;
+  letter-spacing: 0.03em;
+}
+.active-clarifications .round-tag.pending {
+  background: var(--warning-soft);
+  color: var(--warning);
+}
+.active-clarifications .text {
+  font-size: 0.9rem;
+  line-height: 1.45;
+  color: var(--text);
+}
+
+.clarif-marker {
+  background: var(--surface-2);
+  border-left: 3px solid var(--primary);
+  border-radius: 0 6px 6px 0;
+  padding: 0.5rem 0.85rem;
+  margin: 0 0 0.75rem;
+  font-size: 0.88rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+.clarif-marker strong {
+  color: var(--primary);
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.section-toolbar {
+  display: flex;
+  gap: 0.5rem;
+  margin: 1rem 0 0.5rem;
+  flex-wrap: wrap;
+}
+.toolbar-btn {
+  font-size: 0.82rem;
+  padding: 0.4rem 0.85rem;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.toolbar-btn:hover { color: var(--text); background: var(--surface-2); }
+.toolbar-btn.active {
+  background: var(--text);
+  color: var(--bg);
+  border-color: var(--text);
+}
+
+.files-list { list-style: none; padding: 0; margin: 0; }
+.files-list li {
+  padding: 0.5rem 0.75rem;
+  background: var(--surface-2);
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  margin-bottom: 0.4rem;
+  font-size: 0.9rem;
+}
+
+.full-prompt,
+.role-block {
+  margin-top: 0.75rem;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 0.5rem 0.85rem;
+  font-size: 0.88rem;
+}
+.full-prompt summary,
+.role-block summary {
+  cursor: pointer;
+  color: var(--primary);
+  font-weight: 600;
+  font-size: 0.82rem;
+  user-select: none;
+}
+.full-prompt pre {
+  margin: 0.6rem 0 0;
+  white-space: pre-wrap;
+  font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+  font-size: 0.92rem;
+  line-height: 1.55;
+  color: var(--text);
+}
+.role-block ul { list-style: none; padding: 0; margin: 0.5rem 0 0; }
+.role-block li {
+  padding: 0.3rem 0;
+  font-size: 0.88rem;
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.role-block code { background: transparent; padding: 0; font-weight: 600; }
+.role-name { color: var(--primary); font-weight: 600; }
+.temp-tag {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 0.05rem 0.55rem;
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  margin-left: auto;
+}
+
+.title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.title-row h2 { margin: 0; flex: 1; min-width: 0; }
+.actions { display: flex; gap: 0.5rem; align-items: center; }
+
+.stop-btn, .export-btn, .rerun-btn {
+  font-size: 0.85rem;
+  padding: 0.4rem 0.85rem;
+  border-radius: 6px;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid;
+  cursor: pointer;
+  font-family: inherit;
+  transition: all 0.15s ease;
+}
+
+.stop-btn { background: var(--danger-soft); color: var(--danger); border-color: var(--danger-soft); }
+.stop-btn:hover:not(:disabled) { background: var(--danger); color: white; }
+
+.export-btn { background: var(--surface); color: var(--text-muted); border-color: var(--border-strong); }
+.export-btn:hover { background: var(--surface-2); color: var(--text); }
+
+.rerun-btn { background: var(--primary-soft); color: var(--primary); border-color: var(--primary-soft); }
+.rerun-btn:hover:not(:disabled) { background: var(--primary); color: var(--primary-on); }
+
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.15rem 0.6rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  background: var(--surface-3);
+  color: var(--text-muted);
+}
+
+.status-consensus { background: var(--success-soft); color: var(--success); }
+.status-running { background: var(--primary-soft); color: var(--primary); }
+.status-failed, .status-cancelled { background: var(--danger-soft); color: var(--danger); }
+.status-stagnated, .status-capped { background: var(--warning-soft); color: var(--warning); }
+
+.session-files {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 1.25rem 1.5rem;
+  margin: 1rem 0;
+  box-shadow: var(--shadow-sm);
+}
+
+.session-files h3 { margin: 0 0 0.75rem; font-size: 1.05rem; }
+.session-files ul { list-style: none; padding: 0; margin: 0.5rem 0; }
+.session-files li {
+  padding: 0.5rem 0.75rem;
+  background: var(--surface-2);
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  margin-bottom: 0.4rem;
+  font-size: 0.9rem;
+}
+
+.round-zero {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 1.25rem 1.5rem;
+  margin: 1rem 0;
+  box-shadow: var(--shadow-sm);
+}
+
+.tabs { display: flex; gap: 0; margin: 0.5rem 0 0; border-bottom: 1px solid var(--border); }
+
+.tab {
+  padding: 0.55rem 1.1rem;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 0.9rem;
+  font-weight: 500;
+  cursor: pointer;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  transition: color 0.15s ease, border-color 0.15s ease;
+  font-family: inherit;
+}
+
+.tab:hover { color: var(--text); }
+.tab.active { color: var(--primary); border-bottom-color: var(--primary); font-weight: 600; }
+.tab code { background: transparent; padding: 0; }
+
+.tab-panel {
+  padding: 1.25rem 0.25rem 0.5rem;
+  min-height: 200px;
+}
+
+.tab-panel pre {
+  background: var(--surface-2);
+  white-space: pre-wrap;
+  font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+  font-size: 0.94rem;
+  line-height: 1.65;
+  padding: 1rem 1.25rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.debate-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0 0 0.5rem;
+}
+
+.debate-header h3 { margin: 0; }
+
+.show-real-toggle {
+  font-size: 0.85rem;
+  padding: 0.35rem 0.85rem;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+
+.show-real-toggle.active {
+  background: var(--text);
+  color: var(--bg);
+  border-color: var(--text);
+}
+</style>
