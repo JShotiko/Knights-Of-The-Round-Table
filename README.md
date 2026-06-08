@@ -346,6 +346,38 @@ Yes — and it's a feature. You can add the same model multiple times with diffe
 </details>
 
 <details>
+<summary><b>What roles can I give council members?</b></summary>
+
+<br>
+
+Each member can be assigned an optional **role** that nudges *how* it participates. The role text is appended to that member's system prompt:
+
+| Role | What it tells the member to do |
+|---|---|
+| **Default** | No extra steer — argue neutrally on the merits. |
+| **Skeptic** | Probe assumptions, demand evidence, and raise plausible counter-examples before agreeing. |
+| **Advocate** | Argue strongly for the position it judges most likely correct, defending it with concrete reasons. |
+| **Domain expert** | Bring specialized knowledge to bear and correct vague or imprecise claims with specifics. |
+
+Mixing roles is how you engineer productive disagreement — e.g. seat a skeptic against an advocate so the council doesn't collapse into early agreement.
+
+</details>
+
+<details>
+<summary><b>What's the "Devil's Advocate" toggle? (and how is it different from a role?)</b></summary>
+
+<br>
+
+The **Devil's Advocate** is a separate, per-session toggle — not one of the roles above. When enabled, one member is designated to *actively stress-test any forming consensus, even positions it finds compelling — to steelman the opposition rather than ratify it.*
+
+Two design details make it work without sabotaging the debate:
+
+- **It only kicks in from round 1 onward** (not during first opinions), so the council forms genuine initial positions before anyone starts poking holes.
+- **The devil's advocate is excluded from the agreement check.** Because its *job* is to perpetually disagree, counting its vote would make unanimous consensus impossible — so the stop-condition logic ignores it. The council can still converge; the advocate just guarantees the consensus was pressure-tested first. (Requires at least 2 members.)
+
+</details>
+
+<details>
 <summary><b>Is this actually more accurate — and is it worth the extra cost?</b></summary>
 
 <br>
