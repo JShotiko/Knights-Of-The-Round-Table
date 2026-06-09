@@ -17,12 +17,13 @@ Ask one question. Seven AI models answer in parallel, then **critique each other
 
 ---
 
-> [!NOTE]
-> **Demo** — _replace this block with a screenshot or GIF of a live debate._
->
-> <!-- ![Knights of the Round Table — live debate](docs/screenshots/demo.gif) -->
->
-> _The best capture is the moment all members are streaming round-1 critiques side by side._
+<div align="center">
+
+![Knights of the Round Table — the New Council screen](docs/screenshots/home.png)
+
+<sub>Seat any mix of models, give each a role, flip on the devil's advocate — then convene the council.</sub>
+
+</div>
 
 ---
 
@@ -109,6 +110,21 @@ Each debate round, every member returns a structured contribution the orchestrat
   "citations": ["Member B's claim that X is wrong because Y"]
 }
 ```
+
+---
+
+## 📸 Screenshots
+
+<table>
+<tr>
+<td width="50%"><img src="docs/screenshots/debate-round.png" alt="Anonymized debate round"><br><sub><b>Anonymized debate round</b> — peers appear as Member A / B / C with structured positions, votes, dissent, and citations.</sub></td>
+<td width="50%"><img src="docs/screenshots/synthesis.png" alt="Chair synthesis"><br><sub><b>Chair synthesis</b> — when the council can't reach consensus, a chair model writes the combined answer and reports the dissent.</sub></td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/screenshots/session-detail.png" alt="Session result"><br><sub><b>Session result</b> — verdict banner, every member's final position, and one-click export to Markdown.</sub></td>
+<td width="50%"><img src="docs/screenshots/settings.png" alt="Model settings"><br><sub><b>Settings</b> — manage models, providers, vision, keys, and pricing entirely from the UI.</sub></td>
+</tr>
+</table>
 
 ---
 

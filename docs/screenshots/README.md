@@ -1,24 +1,26 @@
 # Screenshots
 
-Images referenced by the project README. Capture these from a live run
-(`http://127.0.0.1:7777/`) and drop them in this folder.
+Images referenced by the project README, captured from a live run on the local
+Ollama-backed council (`http://127.0.0.1:7777/`).
 
-| File | What to capture |
+| File | Screen |
 |---|---|
-| `demo.gif` | **Hero shot.** A live council mid-debate — all members streaming round-1 critiques side by side. This is the most compelling capture; a short GIF beats a still. |
-| `home.png` | The "New Council" form: question box, model selection, roles/temperatures, file upload. |
-| `session-detail.png` | A finished session: per-round tabs, votes/confidence, and the "show real names" toggle revealing which model was which label. |
-| `synthesis.png` | The chair's synthesis with the minority-view section (run a question models will disagree on). |
-| `settings.png` | Settings → models or pricing, showing the per-model config table. |
+| `home.png` | New Council form — model/role/temperature table, devil's advocate toggle, file options. (README hero.) |
+| `debate-round.png` | A debate round with peers anonymized as Member A/B/C, plus structured positions, votes, dissent, and citations. |
+| `synthesis.png` | The chair's synthesis after the council stagnated without consensus. |
+| `session-detail.png` | Finished session: verdict banner, per-member final positions, export to Markdown. |
+| `settings.png` | Settings → Models: provider/enabled/vision table and the "Add model" form. |
 
-## Capturing on macOS
+## Optional follow-up: a demo GIF
 
-- **Stills:** `Cmd + Shift + 4`, then space to capture a window.
-- **GIF:** `Cmd + Shift + 5` → record a region → save the `.mov`, then convert:
+A short animation of a council streaming live is the most compelling capture but
+isn't included yet. To add one (`demo.gif`):
+
+- **Record:** `Cmd + Shift + 5` on macOS → record the council mid-debate (members
+  streaming round-1 critiques side by side) → save the `.mov`.
+- **Convert** (needs `brew install ffmpeg`):
   ```bash
-  # via ffmpeg (brew install ffmpeg)
   ffmpeg -i recording.mov -vf "fps=12,scale=1000:-1:flags=lanczos" -loop 0 demo.gif
   ```
   Aim for < 8 MB so it loads fast on GitHub.
-
-Once captured, uncomment the image line in the root `README.md` demo block.
+- **Wire it in:** add it as a second image in the README's hero block (top of `README.md`).
