@@ -18,6 +18,9 @@ build/
 # Playwright MCP scratch output
 .playwright-mcp/
 
+# Eval run artifacts — publish curated numbers in docs, not raw JSONL
+evals/results.jsonl
+
 # Local data — track only the placeholder and sanitized examples;
 # ignore real configs, secrets, the SQLite DB, and uploads.
 data/*

@@ -6,11 +6,11 @@
 
 Ask one question. Seven AI models answer in parallel, then **critique each other's reasoning across multiple rounds** with their identities hidden, so they argue from *substance, not brand*. They converge on a shared answer — or a "chair" model synthesizes the debate and reports the dissent.
 
-[![Python](https://img.shields.io/badge/Python-3.14-3776AB?logo=python&logoColor=white)](https://www.python.org/)
+[![Python](https://img.shields.io/badge/Python-3.12%2B-3776AB?logo=python&logoColor=white)](https://www.python.org/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-async-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
 [![Vue 3](https://img.shields.io/badge/Vue-3-42b883?logo=vuedotjs&logoColor=white)](https://vuejs.org/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
-[![Tests](https://img.shields.io/badge/tests-300%2B-success?logo=pytest&logoColor=white)](#testing)
+[![Tests](https://img.shields.io/badge/tests-400%2B-success?logo=pytest&logoColor=white)](#-testing)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](./LICENSE)
 
 </div>
@@ -39,6 +39,8 @@ A single LLM gives you a single, confident answer — including when it's confid
 4. **Synthesis on disagreement** — if there's no consensus, a configurable **chair** model writes the strongest combined answer *and* a clean minority-view section.
 
 You watch the whole thing stream live, token by token, and inspect every round afterward.
+
+**Want to see one?** [Read a real, unedited council debate](docs/SHOWCASE.md) — three local 8B models pick three different laptops, attack each other's claims for three rounds, and a chair synthesizes the deadlock.
 
 ---
 
@@ -187,7 +189,7 @@ flowchart TD
 
 ## 🛠️ Tech stack
 
-**Backend** · Python 3.14 · FastAPI · Uvicorn · asyncio · httpx · Pydantic v2 · SQLite (WAL + FTS5) · PyMuPDF / python-docx (file extraction)
+**Backend** · Python 3.12+ · FastAPI · Uvicorn · asyncio · httpx · Pydantic v2 · SQLite (WAL + FTS5) · PyMuPDF / python-docx (file extraction)
 **LLM SDKs** · `anthropic` · `openai` · `google-genai` · OpenAI-compatible HTTP for xAI / Groq / OpenRouter · Ollama (local)
 **Frontend** · Vue 3 · TypeScript · Pinia · Vue Router · Vite
 **Testing** · pytest · pytest-asyncio · vitest · vue-test-utils
@@ -198,9 +200,21 @@ flowchart TD
 
 > **Local only.** Knights has **no authentication** by design — run it on `127.0.0.1` and keep your API keys in `data/secrets.env` (gitignored). Never expose it to a public network. See [Security](#-security).
 
+### Docker (fastest)
+
 ```bash
-# 1. Backend deps
-python3.14 -m venv .venv
+docker build -t knights .
+docker run -d --name knights -p 127.0.0.1:7777:7777 -v "$PWD/data:/data" knights
+# → open http://127.0.0.1:7777/
+```
+
+Add API keys and models from the in-app Settings UI (or drop a `secrets.env` into the mounted `data/` directory). To use a host-side Ollama from inside the container, set `OLLAMA_BASE_URL=http://host.docker.internal:11434/v1` in `data/secrets.env`.
+
+### From source
+
+```bash
+# 1. Backend deps (Python 3.12+)
+python3 -m venv .venv
 .venv/bin/pip install -e ".[dev]"
 
 # 2. Frontend deps + build the SPA
@@ -209,12 +223,7 @@ cd frontend && npm install && npm run build && cd ..
 # 3. Configure
 cp data/settings.toml.example data/settings.toml   # if missing
 cp data/pricing.toml.example  data/pricing.toml     # if missing
-
-# Add at least one API key to data/secrets.env:
-#   ANTHROPIC_API_KEY=sk-ant-...
-#   OPENAI_API_KEY=sk-...
-#   GEMINI_API_KEY=...
-#   XAI_API_KEY=...
+cp data/secrets.env.example   data/secrets.env      # then add at least one API key
 # (Or run fully offline with Ollama — no key needed.)
 
 # 4. Run
@@ -267,8 +276,9 @@ knights/                  # Python backend
 frontend/                 # Vue 3 + TypeScript SPA (Vite)
 └── src/                  # views, components, Pinia stores, composables, api client
 
-tests/                    # 300+ pytest tests (64 files)
-docs/                     # design docs + screenshots
+tests/                    # 400+ pytest tests (64 files)
+evals/                    # council-vs-solo accuracy eval harness
+docs/                     # design docs, screenshots, SHOWCASE.md
 ```
 
 ---
@@ -285,8 +295,22 @@ The project ships with **more test code than application code** — a deliberate
 cd frontend && npm test
 ```
 
-- **300+ backend tests** across 64 files cover the orchestration loop, anonymization, stop conditions, parsing of malformed model output, cost math, persistence, and every API route.
+- **400+ backend tests** across 64 files cover the orchestration loop, anonymization, stop conditions, parsing of malformed model output, cost math, persistence, and every API route.
 - Tests are **deterministic and offline** — no real LLM calls, so the suite runs anywhere in seconds.
+- The suite passes on **Python 3.12, 3.13, and 3.14**.
+
+---
+
+## 🔬 Does the debate actually help?
+
+The honest question for any multi-agent system. `evals/` ships a harness that measures it instead of asserting it: for a fixed set of objective questions (reasoning traps, arithmetic traps, wording tricks — things single models get confidently wrong), it runs every member **solo** and then the full **council**, through the real HTTP API, and grades both against expected answers.
+
+```bash
+# Server running, members enabled in Settings — fully local with Ollama:
+python evals/run_eval.py --members "qwen3:8b,llama3.1:8b,deepseek-r1:8b" --chair "qwen3:8b"
+```
+
+It prints a per-member vs. council accuracy table and checkpoints results to JSONL, so an interrupted run resumes instead of re-spending tokens. See [`evals/README.md`](evals/README.md) for methodology and caveats.
 
 ---
 
