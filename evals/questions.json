@@ -1,0 +1,122 @@
+[
+  {
+    "id": "bat-ball",
+    "category": "reasoning-trap",
+    "question": "A bat and a ball cost $1.10 in total. The bat costs $1.00 more than the ball. How much does the ball cost?",
+    "accept": ["\\$?0?\\.05\\b", "5 cents", "five cents"]
+  },
+  {
+    "id": "widgets",
+    "category": "reasoning-trap",
+    "question": "If it takes 5 machines 5 minutes to make 5 widgets, how long would it take 100 machines to make 100 widgets?",
+    "accept": ["\\b5 ?min", "\\bfive min"]
+  },
+  {
+    "id": "lily-pad",
+    "category": "reasoning-trap",
+    "question": "In a lake there is a patch of lily pads. Every day the patch doubles in size. If it takes 48 days for the patch to cover the entire lake, how many days does it take to cover half the lake?",
+    "accept": ["\\b47\\b"]
+  },
+  {
+    "id": "strawberry-r",
+    "category": "tokenization-trap",
+    "question": "How many times does the letter 'r' appear in the word 'strawberry'?",
+    "accept": ["\\b3\\b", "\\bthree\\b"]
+  },
+  {
+    "id": "blueberry-b",
+    "category": "tokenization-trap",
+    "question": "How many times does the letter 'b' appear in the word 'blueberry'?",
+    "accept": ["\\b2\\b", "\\btwo\\b"]
+  },
+  {
+    "id": "monty-hall",
+    "category": "probability",
+    "question": "In the Monty Hall problem, after the host opens a losing door, should you switch doors to maximize your chance of winning, and what is the probability of winning if you switch?",
+    "accept": ["switch.{0,120}(2/3|two.thirds|66\\.?6?7?\\s?%|0\\.66)", "(2/3|two.thirds|66\\.?6?7?\\s?%|0\\.66).{0,120}switch"]
+  },
+  {
+    "id": "add-sequence",
+    "category": "arithmetic-trap",
+    "question": "Compute step by step: 1000 + 40 + 1000 + 30 + 1000 + 20 + 1000 + 10. What is the total?",
+    "accept": ["\\b4100\\b", "4,100"]
+  },
+  {
+    "id": "sheep",
+    "category": "wording-trap",
+    "question": "A farmer has 17 sheep. All but 9 die. How many sheep are left alive?",
+    "accept": ["\\b9\\b", "\\bnine\\b"]
+  },
+  {
+    "id": "months-28",
+    "category": "wording-trap",
+    "question": "How many months of the year have 28 days?",
+    "accept": ["\\b12\\b", "\\btwelve\\b", "\\ball\\b.{0,30}months"]
+  },
+  {
+    "id": "sally-sisters",
+    "category": "reasoning-trap",
+    "question": "Sally (a girl) has 3 brothers. Each brother has 2 sisters. How many sisters does Sally have?",
+    "accept": ["\\b1\\b", "\\bone\\b"]
+  },
+  {
+    "id": "float-arithmetic",
+    "category": "programming",
+    "question": "In IEEE 754 double-precision floating point (e.g. in Python or JavaScript), does the expression 0.1 + 0.2 == 0.3 evaluate to true or false?",
+    "accept": ["\\bfalse\\b", "\\bno\\b"]
+  },
+  {
+    "id": "one-prime",
+    "category": "math-fact",
+    "question": "Is the number 1 a prime number? Answer yes or no.",
+    "accept": ["\\bno\\b", "\\bnot\\b.{0,20}prime"]
+  },
+  {
+    "id": "decimal-compare",
+    "category": "arithmetic-trap",
+    "question": "Which number is larger: 9.11 or 9.9?",
+    "accept": ["\\b9\\.9\\b"]
+  },
+  {
+    "id": "feb-2024",
+    "category": "calendar",
+    "question": "How many days were there in February 2024?",
+    "accept": ["\\b29\\b", "twenty.nine"]
+  },
+  {
+    "id": "race-overtake",
+    "category": "wording-trap",
+    "question": "In a race, you overtake the runner in second place. What position are you in now?",
+    "accept": ["\\b2nd\\b", "\\bsecond\\b"]
+  },
+  {
+    "id": "binary-1011",
+    "category": "programming",
+    "question": "What is the binary number 1011 in decimal?",
+    "accept": ["\\b11\\b", "\\beleven\\b"]
+  },
+  {
+    "id": "consecutive-odd",
+    "category": "math",
+    "question": "Three consecutive odd integers sum to 63. What is the middle integer?",
+    "accept": ["\\b21\\b", "twenty.one"]
+  },
+  {
+    "id": "digit-nine",
+    "category": "math",
+    "question": "How many times does the digit 9 appear when you write out all the integers from 1 to 100 inclusive?",
+    "accept": ["\\b20\\b", "\\btwenty\\b"]
+  },
+  {
+    "id": "tomato",
+    "category": "fact",
+    "question": "Botanically speaking, is a tomato a fruit or a vegetable?",
+    "accept": ["\\bfruit\\b"]
+  },
+  {
+    "id": "weekday-100",
+    "category": "calendar",
+    "question": "If today is Monday, what day of the week will it be in exactly 100 days?",
+    "accept": ["\\bwednesday\\b"]
+  }
+]
