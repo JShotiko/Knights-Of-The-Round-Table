@@ -7,7 +7,7 @@ project, but issues, ideas, and pull requests are welcome.
 
 ```bash
 # Backend
-python3.14 -m venv .venv
+python3 -m venv .venv   # Python 3.12+
 .venv/bin/pip install -e ".[dev]"
 
 # Frontend
