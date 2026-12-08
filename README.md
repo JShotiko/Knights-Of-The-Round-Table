@@ -55,6 +55,9 @@ You watch the whole thing stream live, token by token, and inspect every round a
 | 🧠 **Cross-session memory** | After a session, the council proposes durable memories you can save; future debates are seeded with them. |
 | 🖼️ **Files & vision** | Upload PDF / DOCX / HTML; a vision pre-pass describes images so even text-only models can reason over them. |
 | 💰 **Cost & token accounting** | Per-call and per-session token + USD cost tracking, driven by an editable pricing table. |
+| 🛑 **Spend caps** | Optional daily and monthly USD budgets; new runs are refused once a cap is hit (resets at local midnight / month start). |
+| 💬 **Mid-debate clarification** | Add context while the council is debating; it's injected into the next round and every round after it. |
+| 🔁 **Rerun & export** | Re-run any past session with the same members, roles, temperatures and overrides, or export it to Markdown. |
 | 🔍 **Full-text search** | Every session is persisted to SQLite (WAL + FTS5) and searchable from the sidebar. |
 | 💾 **Local-first, your keys** | Runs entirely on your machine. Bring your own API keys; no telemetry, no cloud, nothing leaves your box except the model calls you choose to make. |
 
@@ -276,7 +279,7 @@ knights/                  # Python backend
 frontend/                 # Vue 3 + TypeScript SPA (Vite)
 └── src/                  # views, components, Pinia stores, composables, api client
 
-tests/                    # 400+ pytest tests (64 files)
+tests/                    # 400+ pytest tests (61 files)
 evals/                    # council-vs-solo accuracy eval harness
 docs/                     # design docs, screenshots, SHOWCASE.md
 ```
@@ -295,7 +298,7 @@ The project ships with **more test code than application code** — a deliberate
 cd frontend && npm test
 ```
 
-- **400+ backend tests** across 64 files cover the orchestration loop, anonymization, stop conditions, parsing of malformed model output, cost math, persistence, and every API route.
+- **400+ backend tests** across 61 files cover the orchestration loop, anonymization, stop conditions, parsing of malformed model output, cost math, persistence, and every API route.
 - Tests are **deterministic and offline** — no real LLM calls, so the suite runs anywhere in seconds.
 - The suite passes on **Python 3.12, 3.13, and 3.14**.
 
@@ -467,8 +470,8 @@ The Round Table had no head — every knight sat as an equal. That's exactly the
 ## 🗺️ Roadmap
 
 - [ ] **Continue from a previous council** — seed a new session with a past debate as context.
-- [ ] **Mid-debate clarification** — inject user context between rounds.
 - [ ] **Unified answer schema** — one response format enforced across all models and rounds for consistent rendering.
+- [x] ~~**Mid-debate clarification**~~ — shipped: inject user context between rounds.
 
 ---
 
