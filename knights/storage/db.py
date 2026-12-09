@@ -809,13 +809,6 @@ class Database:
             for r in rows
         ]
 
-    def delete_session_files(self, session_id: str) -> None:
-        with self._conn() as conn:
-            conn.execute(
-                "DELETE FROM session_files WHERE session_id=?",
-                (session_id,),
-            )
-
     def delete_session(self, session_id: str) -> bool:
         """Delete a session and all its rows (cascade). Returns True if deleted."""
         with self._conn() as conn:

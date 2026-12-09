@@ -7,7 +7,6 @@ def test_prepared_input_defaults_are_empty() -> None:
     p = PreparedInput()
     assert p.text_chunks == []
     assert p.images == []
-    assert p.raw_files == []
 
 
 @pytest.mark.asyncio

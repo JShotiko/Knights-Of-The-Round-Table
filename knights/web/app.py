@@ -319,9 +319,6 @@ def build_app(
     )
     app.state.knights = state
 
-    pkg_dir = Path(__file__).parent
-    app.mount("/static", StaticFiles(directory=str(pkg_dir / "static")), name="static")
-
     # Mount the built Vue SPA under /app/ if the build output exists.
     # `npm run build` in frontend/ produces frontend/dist/.
     spa_dist = Path(__file__).resolve().parent.parent.parent / "frontend" / "dist"

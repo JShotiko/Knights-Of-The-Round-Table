@@ -1,6 +1,5 @@
 from __future__ import annotations
 from dataclasses import dataclass, field
-from pathlib import Path
 from typing import Callable, Protocol, runtime_checkable, TYPE_CHECKING
 
 if TYPE_CHECKING:
@@ -13,7 +12,6 @@ class PreparedInput:
     images: list[tuple[bytes, str]] = field(default_factory=list)
     # ^ each entry is (bytes, mime_type). PDF page renders use ("...", "image/png");
     # uploaded images preserve their original mime (e.g., "image/jpeg").
-    raw_files: list[Path] = field(default_factory=list)   # legacy, unused after Slice 5
     files: list["PreparedFile"] = field(default_factory=list)
     mode: str = "normalize"   # "normalize" | "native"
 
