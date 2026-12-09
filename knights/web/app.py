@@ -1,5 +1,6 @@
 from __future__ import annotations
 import asyncio
+from contextlib import asynccontextmanager, suppress
 from dataclasses import replace
 import mimetypes
 import re
@@ -16,6 +17,10 @@ from knights.storage.db import Database, Session, SessionFile
 from knights.storage.memory import load_memory, save_memory
 from knights.storage.settings import Settings
 from knights.storage.pricing import ModelPrice
+from knights.pricing_sync import (
+    LOCAL_PROVIDERS, STATUS_FILE, PriceFetcher, PriceUpdater, fetch_price_list, load_status,
+    unknown_models, unlisted_models, utc_now,
+)
 from knights.web import runner
 from knights.web.deps import AppState
 from knights.web.sse import sse_stream
@@ -288,11 +293,51 @@ def build_app(
     pricing: dict[str, ModelPrice],
     data_dir: Path | None = None,
     allowed_hosts: frozenset[str] | None = None,
+    price_fetcher: PriceFetcher | None = None,
+    price_sync: bool = False,
 ) -> FastAPI:
     """allowed_hosts: hostnames the Host header may carry (main.py passes the
     loopback names). None skips the Host check, e.g. for TestClient's
-    "testserver"; cross-site writes are refused either way."""
-    app = FastAPI(title="Knights of the Round Table")
+    "testserver"; cross-site writes are refused either way.
+
+    price_sync: keep prices current in the background (main.py turns it on).
+    Off by default so tests never touch the network; the "Update now"
+    endpoint works either way, using price_fetcher when given."""
+    updater = PriceUpdater(price_fetcher or fetch_price_list)
+    background: set[asyncio.Task] = set()
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI):
+        # The loop itself checks the auto-update switch, so switching it on
+        # later works without a restart.
+        task = asyncio.create_task(updater.run_forever(app.state.knights)) if price_sync else None
+        try:
+            yield
+        finally:
+            if task is not None:
+                task.cancel()
+                with suppress(asyncio.CancelledError):
+                    await task
+
+    def schedule_price_refresh(live: AppState) -> None:
+        """Fire-and-forget refresh after a change that needs a price."""
+        if price_sync and live.settings.pricing.auto_update:
+            t = asyncio.create_task(updater.refresh(live))
+            background.add(t)
+            t.add_done_callback(background.discard)
+
+    def pricing_status(live: AppState) -> dict:
+        st = load_status(live.data_dir / STATUS_FILE)
+        return {
+            "auto_update": live.settings.pricing.auto_update,
+            "last_success_at": st.last_success_at,
+            "last_error": st.last_error,
+            "unknown_models": unknown_models(live.pricing, live.settings.models),
+            "unlisted_models": unlisted_models(live.pricing, live.settings.models, st.last_success_at),
+        }
+
+    app = FastAPI(title="Knights of the Round Table", lifespan=lifespan)
+    app.state.price_updater = updater
     origin_hosts = allowed_hosts or LOOPBACK_HOSTS
 
     # There is no auth (single-user localhost), so refuse what a browser
@@ -576,12 +621,17 @@ def build_app(
             "monthly_budget_usd": c.monthly_budget_usd,
         }
         pricing_rows = []
-        for name in live.settings.models.keys():
+        for name, cfg in live.settings.models.items():
             p = live.pricing.get(name)
+            if p is None and cfg.provider in LOCAL_PROVIDERS:
+                p = ModelPrice(0.0, 0.0, "local", None)  # free before any fetch records it
             pricing_rows.append({
                 "name": name,
                 "input_per_mtok": p.input_per_mtok if p else 0.0,
                 "output_per_mtok": p.output_per_mtok if p else 0.0,
+                "source": p.source if p else None,
+                "updated_at": p.updated_at if p else None,
+                "known": p is not None,
             })
         memory_text = load_memory(live.data_dir / "memory.md")
         pending_candidates = [
@@ -594,6 +644,7 @@ def build_app(
             "secrets_masked": masked_secrets,
             "council": council,
             "pricing_rows": pricing_rows,
+            "pricing_status": pricing_status(live),
             "memory_text": memory_text,
             "pending_candidates": pending_candidates,
         }
@@ -655,6 +706,7 @@ def build_app(
             supports_vision=supports_vision,
         )
         live.replace_settings(replace(live.settings, models=new_models), persist=True)
+        schedule_price_refresh(live)
         return {"ok": True}
 
     @app.post("/api/v1/settings/models/{name:path}/delete")
@@ -787,7 +839,14 @@ def build_app(
         rows = body.get("pricing") or []
         if not isinstance(rows, list):
             raise HTTPException(400, "pricing must be a list")
-        new_pricing: dict[str, ModelPrice] = {}
+        reset = body.get("reset") or []
+        if not isinstance(reset, list) or not all(isinstance(n, str) for n in reset):
+            raise HTTPException(400, "reset must be a list of model names")
+        # Posted rows are the ones the user edited: they become manual. Rows
+        # not mentioned are left alone (a background fetch may have updated them).
+        live = request.app.state.knights
+        now = utc_now()
+        new_pricing: dict[str, ModelPrice] = dict(live.pricing)
         for row in rows:
             try:
                 name = row["name"]
@@ -797,9 +856,31 @@ def build_app(
                 raise HTTPException(400, f"Bad pricing row: {e}")
             if i_in < 0 or i_out < 0:
                 raise HTTPException(400, "Prices must be non-negative")
-            new_pricing[name] = ModelPrice(input_per_mtok=i_in, output_per_mtok=i_out)
-        live = request.app.state.knights
+            new_pricing[name] = ModelPrice(i_in, i_out, "manual", now)
+        for name in reset:
+            if name in new_pricing:
+                new_pricing[name] = replace(new_pricing[name], source="litellm")
         live.replace_pricing(new_pricing, persist=True)
+        if reset:
+            schedule_price_refresh(live)
+        return {"ok": True}
+
+    @app.post("/api/v1/settings/pricing/refresh")
+    async def api_refresh_pricing(request: Request) -> dict:
+        live = request.app.state.knights
+        changed = await updater.refresh(live)
+        return {"changed": changed, "pricing_status": pricing_status(live)}
+
+    @app.post("/api/v1/settings/pricing/auto-update")
+    async def api_price_auto_update(request: Request) -> dict:
+        body = await request.json()
+        enabled = body.get("enabled") if isinstance(body, dict) else None
+        if not isinstance(enabled, bool):
+            raise HTTPException(400, "enabled must be true or false")
+        live = request.app.state.knights
+        new_settings = replace(live.settings, pricing=replace(live.settings.pricing, auto_update=enabled))
+        live.replace_settings(new_settings, persist=True)
+        schedule_price_refresh(live)
         return {"ok": True}
 
     @app.get("/api/v1/memory")
@@ -1119,6 +1200,8 @@ def build_app(
             "monthly_budget_usd": c.monthly_budget_usd,
             "per_model_today": live.db.spend_per_model_since(day_start),
             "per_model_this_month": live.db.spend_per_model_since(month_start),
+            # Their costs count as $0, so the caps can't see them.
+            "unknown_models": unknown_models(live.pricing, live.settings.models),
         }
 
     @app.get("/api/v1/sessions/{session_id}/export")

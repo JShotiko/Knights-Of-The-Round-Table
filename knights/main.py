@@ -34,6 +34,7 @@ def main() -> None:
         pricing=pricing,
         data_dir=data_dir,
         allowed_hosts=allowed_hosts,
+        price_sync=True,
     )
     if host not in ("127.0.0.1", "localhost", "::1"):
         # Knights has no auth/CSRF — DELETE and POST endpoints are wide open.
