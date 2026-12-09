@@ -60,13 +60,14 @@ export function parseStructuredOpinion(raw: string): StructuredOpinion | null {
   // Require at least a position string — without it there's nothing to render
   // structurally and we should fall back to legacy prose.
   if (typeof o.position !== 'string' || !o.position.trim()) return null
-  // Prefer the JSON's own free_text; fall back to text after the fence so we
-  // don't lose reasoning that the model put outside the JSON block.
+  // Prefer the JSON's own free_text; otherwise keep the legacy dissent_reason
+  // and any text after the fence, so older sessions don't lose their reasoning.
   const trailing = raw.slice(fenceMatch.index! + fenceMatch[0].length).trim()
+  const dissent = typeof o.dissent_reason === 'string' ? o.dissent_reason.trim() : ''
   const free_text =
     typeof o.free_text === 'string' && o.free_text.trim()
       ? o.free_text
-      : trailing
+      : [dissent, trailing].filter(Boolean).join('\n\n')
   return {
     position: o.position,
     pros: coerceStringList(o.pros),
