@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, type PropType } from 'vue'
 import type { Round, SessionDetailSession, Synthesis } from '../../api'
+import { toPlainText } from '../../markdown'
 
 const props = defineProps({
   session: { type: Object as PropType<SessionDetailSession>, required: true },
@@ -55,6 +56,39 @@ const consensusAnswer = computed(() => {
   return agreeing.sort((a, b) => b.length - a.length)[0] || ''
 })
 
+// The "why" behind a consensus: up to 3 distinct reasons, taken in turn from
+// each agreeing member's final contribution so one member can't fill the list.
+const consensusReasons = computed(() => {
+  if (!consensusAnswer.value) return []
+  const lastRound = props.rounds[props.rounds.length - 1]
+  const lists = (lastRound?.contributions || [])
+    .filter(c => c.vote === 'agree')
+    .map(c => c.pros || [])
+  const seen = new Set<string>()
+  const out: string[] = []
+  for (let i = 0; out.length < 3 && lists.some(l => i < l.length); i++) {
+    for (const l of lists) {
+      const text = toPlainText(l[i] || '')
+      if (text && !seen.has(text.toLowerCase()) && out.length < 3) {
+        seen.add(text.toLowerCase())
+        out.push(text)
+      }
+    }
+  }
+  return out
+})
+
+// Failed runs store each member's provider error, quoted and "; "-joined.
+// Usually they are the same message repeated, so show each once.
+const errorDetails = computed(() => {
+  if (props.session.status !== 'failed') return []
+  const parts = (props.session.stop_reason || '')
+    .split(/;\s*/)
+    .map(s => s.trim().replace(/^"|"$/g, ''))
+    .filter(Boolean)
+  return [...new Set(parts)]
+})
+
 // Compute richer "why it ended" detail using the actual round data.
 const whyDetail = computed(() => {
   const lastRound = props.rounds[props.rounds.length - 1]
@@ -101,8 +135,8 @@ const whyDetail = computed(() => {
     case 'failed':
       return {
         rule: 'Hard failure',
-        body: `${props.session.stop_reason || 'Every member errored'}. Check the server log `
-          + `for the underlying provider error (usually a missing API key or a wrong model name).`,
+        body: `Every member's provider call failed, so there was nothing to debate. `
+          + `The error details above show what each provider returned.`,
       }
     default:
       return null
@@ -177,6 +211,22 @@ function voteTooltip(vote) {
       <span class="answer-label">The council's answer</span>
       {{ consensusAnswer }}
     </p>
+    <ul v-if="consensusReasons.length" class="answer-reasons" aria-label="Why the council agreed">
+      <li v-for="(r, i) in consensusReasons" :key="i">{{ r }}</li>
+    </ul>
+
+    <template v-if="session.status === 'failed'">
+      <p class="fix-hint">
+        Usually a missing or wrong API key.
+        <router-link to="/settings/keys">Check API keys</router-link>
+      </p>
+      <details v-if="errorDetails.length" class="more error-detail">
+        <summary>Error details</summary>
+        <ul>
+          <li v-for="(e, i) in errorDetails" :key="i"><code>{{ e }}</code></li>
+        </ul>
+      </details>
+    </template>
 
     <details v-if="finalPositions.length > 0" class="more final-positions">
       <summary>
@@ -306,6 +356,27 @@ header h3 { margin: 0; font-size: var(--fs-lg); font-weight: 700; }
   text-transform: uppercase;
   letter-spacing: 0.06em;
   color: var(--success);
+}
+
+.answer-reasons {
+  margin: 0.5rem 0 0;
+  padding-left: 1.1rem;
+  font-size: var(--fs-sm);
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+.answer-reasons li { margin: 0.15rem 0; }
+
+.fix-hint { margin: 1rem 0 0; font-size: var(--fs-sm); color: var(--text); }
+.fix-hint a { font-weight: 600; margin-left: 0.25rem; }
+.error-detail ul { list-style: none; padding: 0; margin: 0.5rem 0 0; }
+.error-detail li { margin: 0.25rem 0; }
+.error-detail code {
+  display: block;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: var(--fs-xs);
+  color: var(--text-muted);
 }
 
 /* Secondary detail lives behind quiet disclosures. */

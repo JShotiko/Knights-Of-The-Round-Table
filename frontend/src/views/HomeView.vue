@@ -269,7 +269,7 @@ async function onSubmit() {
                   </select>
                   <span v-if="modelByName[row.model]?.has_key === false" class="no-key">No API key</span>
                 </td>
-                <td>
+                <td data-label="Role">
                   <select v-model="row.role" :aria-label="`Role for member m${idx + 1}`">
                     <option value="default">default</option>
                     <option value="skeptic">skeptic</option>
@@ -277,7 +277,7 @@ async function onSubmit() {
                     <option value="domain-expert">domain expert</option>
                   </select>
                 </td>
-                <td>
+                <td data-label="Temperature">
                   <input
                     type="number"
                     v-model="row.temp"
@@ -778,7 +778,7 @@ fieldset { min-width: 0; }
   .members-table, .members-table tbody { display: block; width: 100%; }
   .members-table tr {
     display: grid;
-    grid-template-columns: 2rem minmax(0, 1fr) 4.5rem 2.5rem;
+    grid-template-columns: 2rem minmax(0, 1fr) 6rem 2.5rem;
     grid-template-areas:
       "num  model model model"
       "role role  temp  action";
@@ -793,7 +793,15 @@ fieldset { min-width: 0; }
   .members-table td:nth-child(2) { grid-area: model; }
   .members-table td:nth-child(3) { grid-area: role; }
   .members-table td:nth-child(4) { grid-area: temp; }
-  .members-table td:nth-child(5) { grid-area: action; }
+  .members-table td:nth-child(5) { grid-area: action; align-self: end; }
+  /* The column headers are hidden here, so label the second-line fields. */
+  .members-table td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: 0.2rem;
+    font-size: var(--fs-xs);
+    color: var(--text-muted);
+  }
   .members-table select { min-width: 0; min-height: 2.25rem; }
   .members-table input[type="number"] { width: 100%; min-height: 2.25rem; }
   .new-council { padding: 1rem; }

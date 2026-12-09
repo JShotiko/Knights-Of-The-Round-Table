@@ -4,3 +4,18 @@ export function formatUsd(n: number | null | undefined): string {
   const v = n || 0
   return v === 0 ? '$0' : `$${v.toFixed(4)}`
 }
+
+// Stored timestamps are UTC ISO strings; show them in the viewer's own zone.
+const dateTime = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+const shortDateTime = new Intl.DateTimeFormat(undefined, {
+  day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit',
+})
+
+export function formatDateTime(iso: string): string {
+  return dateTime.format(new Date(iso))
+}
+
+// Compact form for lists: "25 May, 14:47". The time tells same-day reruns apart.
+export function formatShortDateTime(iso: string): string {
+  return shortDateTime.format(new Date(iso))
+}
