@@ -5,7 +5,7 @@ import uvicorn
 from knights.storage.db import Database
 from knights.storage.settings import load_settings, load_secrets
 from knights.storage.pricing import load_pricing
-from knights.web.app import build_app
+from knights.web.app import LOOPBACK_HOSTS, build_app
 
 
 def main() -> None:
@@ -18,6 +18,14 @@ def main() -> None:
 
     db = Database(data_dir / "sessions.db")
     db.init_schema()
+    # Nothing survives a restart, so any session still "running" is dead.
+    db.mark_running_interrupted()
+
+    host = os.environ.get("KNIGHTS_HOST", "127.0.0.1")
+    port = int(os.environ.get("KNIGHTS_PORT", "7777"))
+    # A wildcard bind (Docker's 0.0.0.0) is reached via 127.0.0.1:7777.
+    # To use it from another machine, set KNIGHTS_HOST to that address.
+    allowed_hosts = LOOPBACK_HOSTS | ({host} - {"0.0.0.0", "::"})
 
     app = build_app(
         db=db,
@@ -25,10 +33,8 @@ def main() -> None:
         secrets=secrets,
         pricing=pricing,
         data_dir=data_dir,
+        allowed_hosts=allowed_hosts,
     )
-
-    host = os.environ.get("KNIGHTS_HOST", "127.0.0.1")
-    port = int(os.environ.get("KNIGHTS_PORT", "7777"))
     if host not in ("127.0.0.1", "localhost", "::1"):
         # Knights has no auth/CSRF — DELETE and POST endpoints are wide open.
         # Binding to a non-loopback interface exposes them to anything that

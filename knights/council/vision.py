@@ -134,7 +134,8 @@ async def describe_one(
     """Run one vision call against `provider` for `image`. The user query is
     included so the description is focused on the aspects of the image that
     the council will debate."""
-    prepared = PreparedInput(mode="native")
+    # Providers read .images only in normalize mode; "native" reads .files.
+    prepared = PreparedInput(mode="normalize")
     prepared.images.append((image.data, image.mime))
     user_text = (
         f"Describe this image in detail. The council will debate this "
@@ -230,7 +231,8 @@ def render_vision_summaries_for_prompt(summaries: list[VisionSummary]) -> str:
     lines = ["Image context (visible to the council via a vision pre-pass):"]
     for i, s in enumerate(summaries, start=1):
         lines.append(f"\n[Image {i} — {s.source}]")
-        lines.append(s.summary.strip())
+        failed = s.summary.startswith("(vision pre-pass failed")
+        lines.append("(no description available)" if failed else s.summary.strip())
     lines.append(
         "\nTreat the above as binding factual context about the image(s). "
         "If a peer cites a detail you don't see in the description, ask for "

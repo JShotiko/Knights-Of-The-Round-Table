@@ -612,6 +612,24 @@ class Database:
                 (status, stop_reason, total_cost_usd, session_id),
             )
 
+    def mark_running_interrupted(
+        self,
+        session_id: str | None = None,
+        *,
+        status: str = "failed",
+        stop_reason: str = "interrupted (server restarted)",
+    ) -> int:
+        """End sessions stuck in 'running' with no live runner (server killed
+        mid-debate). All of them by default, or just `session_id`. Leaves
+        total_cost_usd untouched. Returns how many rows changed."""
+        sql = "UPDATE sessions SET status=?, stop_reason=? WHERE status='running'"
+        params: tuple = (status, stop_reason)
+        if session_id is not None:
+            sql += " AND id=?"
+            params += (session_id,)
+        with self._conn() as c:
+            return c.execute(sql, params).rowcount
+
     def set_synthesis_error(self, session_id: str, message: str) -> None:
         """Persist a synthesis-failure message so the SPA can re-render the
         banner when the user reopens a finished session."""

@@ -179,3 +179,74 @@ def test_stop_terminates_debate_and_emits_terminal_event(client) -> None:
     # Either cancelled (clean stop after a round) or capped/consensus if it was lucky enough to finish.
     # The important assertion: the run terminated.
     assert s.status in ("cancelled", "consensus", "capped", "stagnated", "failed")
+
+
+def test_stop_does_not_run_paid_chair_synthesis(tmp_path: Path, monkeypatch) -> None:
+    """Regression: `if stop_reason != "consensus"` also matched "cancelled",
+    so pressing Stop started a (paid) chair synthesis call."""
+    db = Database(tmp_path / "t.db"); db.init_schema()
+    settings = Settings(
+        models={
+            "alpha": ModelConfig(name="alpha", provider="anthropic", enabled=True),
+            "beta":  ModelConfig(name="beta",  provider="openai",    enabled=True),
+            "chair": ModelConfig(name="chair", provider="openai",    enabled=False),
+        },
+        council=CouncilDefaults(chair_model="chair", max_rounds=10),
+    )
+    app = build_app(db=db, settings=settings, secrets={}, pricing={})
+
+    chair_calls: list[str] = []
+
+    class _Chair:
+        family = "fake"; supports_native_pdf = False; supports_native_images = False
+        name = "chair"
+        async def stream(self, system, user_text, prepared, on_token, **_):
+            chair_calls.append(user_text)
+            return ProviderResult(text="SYNTHESIS", tokens_in=1, tokens_out=1, cost_usd=1.0)
+
+    providers = {"alpha": _SlowProvider("alpha"), "beta": _SlowProvider("beta"), "chair": _Chair()}
+    monkeypatch.setattr(runner, "build_provider",
+        lambda name, secrets, pricing, settings_: providers[name])
+    with TestClient(app) as c:
+        sid = c.post("/api/v1/council/run",
+            data={"query": "Q", "member": ["alpha", "beta"]},
+            follow_redirects=False).json()["session_id"]
+        time.sleep(0.05)
+        c.post(f"/api/v1/sessions/{sid}/stop")
+        current = None
+        with c.stream("GET", f"/api/council/{sid}/stream") as s:
+            for line in s.iter_lines():
+                if line.startswith("event:"):
+                    current = line.split(":", 1)[1].strip()
+                elif line.startswith("data:") and current in ("session_finished", "session_failed"):
+                    break
+        assert db.get_session(sid).status == "cancelled"
+        assert chair_calls == []
+        assert db.get_synthesis(sid) is None
+
+
+def test_stop_on_orphaned_running_session_marks_it_cancelled(client) -> None:
+    """A session left 'running' with no live runner (e.g. the server was
+    restarted mid-debate) must be stoppable — and therefore deletable."""
+    from knights.storage.db import Session
+    c, db = client
+    s = Session.new(query="Q", enabled_members=["alpha"])
+    db.create_session(s)
+    assert db.get_session(s.id).status == "running"
+    assert c.post(f"/api/v1/sessions/{s.id}/stop").status_code == 200
+    assert db.get_session(s.id).status == "cancelled"
+    assert c.delete(f"/api/v1/sessions/{s.id}").status_code == 200
+
+
+def test_startup_marks_leftover_running_sessions_interrupted(tmp_path: Path) -> None:
+    from knights.storage.db import Session
+    db = Database(tmp_path / "t.db"); db.init_schema()
+    running = Session.new(query="Q", enabled_members=["alpha"]); db.create_session(running)
+    done = Session.new(query="Q2", enabled_members=["alpha"]); db.create_session(done)
+    db.set_session_status(done.id, status="consensus", stop_reason="consensus", total_cost_usd=0.5)
+
+    assert db.mark_running_interrupted() == 1
+    assert db.get_session(running.id).status == "failed"
+    assert db.get_session(running.id).stop_reason == "interrupted (server restarted)"
+    assert db.get_session(done.id).status == "consensus"
+    assert db.get_session(done.id).total_cost_usd == 0.5

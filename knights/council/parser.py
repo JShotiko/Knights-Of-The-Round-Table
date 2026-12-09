@@ -17,7 +17,21 @@ class ParsedContribution:
     parse_ok: bool
 
 
-_FENCED_RE = re.compile(r"```json\s*")
+# A code fence (```json, ```JSON, bare ```) directly followed by a JSON object.
+_FENCED_RE = re.compile(r"```[ \t]*(?:json)?\s*(?=\{)", re.IGNORECASE)
+
+
+def _as_agree(val: object) -> bool:
+    # bool("false") is True — only a real true (or the string "true") counts.
+    return val is True or (isinstance(val, str) and val.strip().lower() == "true")
+
+
+def _as_confidence(val: object) -> int:
+    try:
+        n = int(float(val))  # "7", 7.6 -> 7
+    except (TypeError, ValueError):
+        return 0  # "8/10", "high", None
+    return max(0, min(10, n))
 
 
 def _failure(content: str) -> ParsedContribution:
@@ -109,9 +123,9 @@ def parse_contribution(content: str) -> ParsedContribution:
 
     return ParsedContribution(
         position=str(data.get("position", "")),
-        agree_with_consensus=bool(data.get("agree_with_consensus", False)),
+        agree_with_consensus=_as_agree(data.get("agree_with_consensus")),
         dissent_reason=str(data.get("dissent_reason") or ""),
-        confidence=int(data.get("confidence", 0) or 0),
+        confidence=_as_confidence(data.get("confidence")),
         citations=_coerce_string_list(data.get("citations")),
         # Pros: reasons FOR the chosen position. Cons: acknowledged drawbacks
         # of the chosen position / reasons an alternative could have won.

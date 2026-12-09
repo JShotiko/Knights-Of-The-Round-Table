@@ -320,6 +320,7 @@ It prints a per-member vs. council accuracy table and checkpoints results to JSO
 ## 🔒 Security
 
 - **No auth by design** — intended for single-user localhost use. Binding `KNIGHTS_HOST` to a non-loopback address prints an explicit warning, because the write/delete endpoints are unauthenticated.
+- **Cross-site requests are refused** — write requests from another website (`Origin` not localhost) get 403, and a foreign `Host` header gets 400, so a page open in your browser can't spend your API credit or read your sessions. To reach the app from another machine, set `KNIGHTS_HOST` to that machine-facing address (a `0.0.0.0` bind only accepts `127.0.0.1`/`localhost`).
 - **Keys never leave your machine** — stored in `data/secrets.env` (gitignored, `chmod 0600`) and used only to call the providers you enable.
 - **No telemetry.** The only outbound traffic is to the LLM APIs you choose.
 - Untrusted file/image content is sanitized before it enters prompts.
