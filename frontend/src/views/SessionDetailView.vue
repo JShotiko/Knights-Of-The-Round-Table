@@ -1,4 +1,4 @@
-<script setup>
+<script setup lang="ts">
 import { ref, shallowRef, onMounted, onBeforeUnmount, computed, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useSessionStore } from '../stores/session'
@@ -30,11 +30,11 @@ const sidebarStore = useSessionsStore()
 const showRealNames = ref(true)
 const stopping = ref(false)
 const rerunning = ref(false)
-const activeRound0Member = ref(null)
+const activeRound0Member = ref<string | null>(null)
 
 // Expand/Collapse all toggle for the collapsible sections below.
 // null = sections keep their individual state; true/false force-syncs them.
-const forceCollapse = ref(null)
+const forceCollapse = ref<boolean | null>(null)
 function expandAll()   { forceCollapse.value = true;  setTimeout(() => forceCollapse.value = null, 50) }
 function collapseAll() { forceCollapse.value = false; setTimeout(() => forceCollapse.value = null, 50) }
 
@@ -47,7 +47,7 @@ const nextRoundForClarification = computed(() => {
   return (store.session?.total_rounds || 0) + 1
 })
 
-const sse = shallowRef(null)
+const sse = shallowRef<ReturnType<typeof useSessionStream> | null>(null)
 function attachSSE() {
   if (sse.value) return
   sse.value = useSessionStream(props.id, store, sidebarStore)
@@ -128,7 +128,7 @@ async function rerun() {
     router.push(`/sessions/${res.session_id}`)
   } catch (e) {
     rerunning.value = false
-    alert(`Re-run failed: ${e.message}`)
+    alert(`Re-run failed: ${(e as Error).message}`)
   }
 }
 

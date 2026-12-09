@@ -1,35 +1,39 @@
-<script setup>
-import { computed, ref } from 'vue'
-import { resolveLabels, extractCitedModels } from './labelResolver.ts'
-import { formatFirstOpinion } from './firstOpinionProse.ts'
-import { parseStructuredOpinion } from './firstOpinionStructured.ts'
+<script setup lang="ts">
+import { computed, ref, type PropType } from 'vue'
+import type { FirstOpinion, Round } from '../../api'
+import { resolveLabels, extractCitedModels } from './labelResolver'
+import { formatFirstOpinion } from './firstOpinionProse'
+import { parseStructuredOpinion } from './firstOpinionStructured'
 import TextModal from './TextModal.vue'
 import { toPlainText } from '../../markdown'
 
 const props = defineProps({
-  firstOpinions: { type: Array, required: true },
-  rounds: { type: Array, required: true },
-  memberIdToModel: { type: Object, required: true },
-  roles: { type: Object, default: () => ({}) },
+  firstOpinions: { type: Array as PropType<FirstOpinion[]>, required: true },
+  rounds: { type: Array as PropType<Round[]>, required: true },
+  memberIdToModel: { type: Object as PropType<Record<string, string>>, required: true },
+  roles: { type: Object as PropType<Record<string, string>>, default: () => ({}) },
 })
 
 const memberIds = computed(() => Object.keys(props.memberIdToModel))
+const grid = computed(() => memberIds.value.map(mid => ({
+  mid,
+  cells: props.rounds.map((r, idx) => ({ r, cell: cellFor(mid, r), changed: changedFrom(mid, idx) })),
+})))
 
-function firstOpinionFor(mid) {
+function firstOpinionFor(mid: string) {
   const op = props.firstOpinions.find(o => o.member_id === mid)
   // Strip ```json``` fences if the model emitted JSON for the free-form
   // round-0 prompt (qwen-flavored models tend to do this).
   return formatFirstOpinion(op?.content || '')
 }
 
-// Modal state: { title, content, meta } | null
-const modal = ref(null)
-function openModal(title, content, meta) {
+const modal = ref<{ title: string; content: string; meta: Record<string, unknown> } | null>(null)
+function openModal(title: string, content: string, meta: Record<string, unknown>) {
   modal.value = { title, content, meta }
 }
 function closeModal() { modal.value = null }
 
-function cellFor(mid, round) {
+function cellFor(mid: string, round: Round) {
   const c = round.contributions.find(x => x.member_id === mid)
   if (!c) return null
   const dissent = resolveLabels(c.dissent_reason || '', round.label_map, props.memberIdToModel)
@@ -46,7 +50,7 @@ function cellFor(mid, round) {
   // The interesting cases are agree-but-minority (member misread the room
   // as agreeing) and disagree-but-majority (member was actually with the
   // majority but voted against the perceived consensus).
-  let mismatch = null
+  let mismatch: 'agree-but-minority' | 'disagree-but-majority' | null = null
   if (c.in_majority != null) {
     if (c.vote === 'agree' && !c.in_majority) {
       mismatch = 'agree-but-minority'
@@ -79,7 +83,7 @@ function cellFor(mid, round) {
 // and round-1 lead with the same noun, no change.
 //
 // Round 2+: structured position vs structured position, normalized.
-function changedFrom(mid, roundIdx) {
+function changedFrom(mid: string, roundIdx: number) {
   const cur = props.rounds[roundIdx]
   const curC = cur.contributions.find(x => x.member_id === mid)
   if (!curC) return false
@@ -112,7 +116,7 @@ function changedFrom(mid, roundIdx) {
   return curPos.toLowerCase() !== prevPos
 }
 
-function truncate(s, n = 140) {
+function truncate(s: string, n = 140) {
   s = toPlainText(s)
   return s.length > n ? s.slice(0, n) + '…' : s
 }
@@ -132,7 +136,7 @@ const STOPSTART = new Set([
   'considering', 'given', 'overall', 'first', 'second', 'third', 'finally',
   'position', 'reasoning', 'answer', 'choice', 'option', 'best',
 ])
-function firstAnswerNoun(s) {
+function firstAnswerNoun(s: string) {
   if (!s) return null
   const re = /[A-Z][A-Za-z0-9.+_-]{1,40}/g
   let m
@@ -142,7 +146,7 @@ function firstAnswerNoun(s) {
   return null
 }
 
-function voteTooltip(vote) {
+function voteTooltip(vote: string) {
   return vote === 'agree'
     ? 'Endorsed the emerging consensus this round'
     : 'Rejected the emerging consensus this round'
@@ -162,75 +166,75 @@ function voteTooltip(vote) {
       <div class="cell head">First opinion</div>
       <div v-for="r in rounds" :key="r.index" class="cell head">Round {{ r.index }}</div>
 
-      <template v-for="mid in memberIds" :key="mid">
+      <template v-for="row in grid" :key="row.mid">
         <div class="cell row-head sticky">
-          <code>{{ memberIdToModel[mid] }}</code>
+          <code>{{ memberIdToModel[row.mid] }}</code>
         </div>
         <div
           class="cell first-op clickable"
           @click="openModal(
-            `${memberIdToModel[mid]} — First opinion`,
-            firstOpinionFor(mid),
-            { real_model: memberIdToModel[mid] }
+            `${memberIdToModel[row.mid]} — First opinion`,
+            firstOpinionFor(row.mid),
+            { real_model: memberIdToModel[row.mid] }
           )"
         >
-          <p>{{ truncate(firstOpinionFor(mid), 220) }}</p>
-          <p v-if="firstOpinionFor(mid).length > 220" class="expand-hint">Click to read full</p>
+          <p>{{ truncate(firstOpinionFor(row.mid), 220) }}</p>
+          <p v-if="firstOpinionFor(row.mid).length > 220" class="expand-hint">Click to read full</p>
         </div>
         <div
-          v-for="(r, idx) in rounds"
-          :key="r.index"
+          v-for="col in row.cells"
+          :key="col.r.index"
           class="cell clickable"
-          :class="{ changed: changedFrom(mid, idx) }"
-          @click="cellFor(mid, r) && openModal(
-            `${memberIdToModel[mid]} — Round ${r.index}`,
-            cellFor(mid, r).free_text || cellFor(mid, r).position,
+          :class="{ changed: col.changed }"
+          @click="col.cell && openModal(
+            `${memberIdToModel[row.mid]} — Round ${col.r.index}`,
+            col.cell.free_text || col.cell.position,
             {
-              vote: cellFor(mid, r).vote,
-              confidence: cellFor(mid, r).confidence,
-              real_model: memberIdToModel[mid],
+              vote: col.cell.vote,
+              confidence: col.cell.confidence,
+              real_model: memberIdToModel[row.mid],
             }
           )"
         >
-          <template v-if="cellFor(mid, r)">
+          <template v-if="col.cell">
             <div class="cell-meta">
               <span
                 class="badge"
-                :class="`vote-${cellFor(mid, r).vote}`"
-                :title="voteTooltip(cellFor(mid, r).vote)"
-              >{{ cellFor(mid, r).vote }}</span>
-              <span class="badge confidence">conf {{ cellFor(mid, r).confidence }}</span>
+                :class="`vote-${col.cell.vote}`"
+                :title="voteTooltip(col.cell.vote)"
+              >{{ col.cell.vote }}</span>
+              <span class="badge confidence">conf {{ col.cell.confidence }}</span>
               <span
-                v-if="changedFrom(mid, idx)"
+                v-if="col.changed"
                 class="badge changed-tag"
                 title="Position changed compared to the previous round"
               >changed</span>
               <span
-                v-if="cellFor(mid, r).mismatch === 'agree-but-minority'"
+                v-if="col.cell.mismatch === 'agree-but-minority'"
                 class="badge mismatch"
                 title="This member voted agree (endorsed the room) — but the objective majority landed on a different position."
               >agree, but in minority</span>
               <span
-                v-if="cellFor(mid, r).mismatch === 'disagree-but-majority'"
+                v-if="col.cell.mismatch === 'disagree-but-majority'"
                 class="badge mismatch"
                 title="This member voted disagree — yet the objective majority shared their position. Often a sign the model misread the consensus."
               >disagree, but in majority</span>
             </div>
-            <p class="position">{{ truncate(cellFor(mid, r).position, 180) }}</p>
+            <p class="position">{{ truncate(col.cell.position, 180) }}</p>
             <div
-              v-if="cellFor(mid, r).respondingTo.length > 0"
+              v-if="col.cell.respondingTo.length > 0"
               class="responding-to-mini"
-              :class="`polarity-${cellFor(mid, r).vote}`"
+              :class="`polarity-${col.cell.vote}`"
             >
-              <strong>{{ cellFor(mid, r).respondingLabel }}:</strong>
-              <span v-for="m in cellFor(mid, r).respondingTo" :key="m" class="member-chip">{{ m }}</span>
+              <strong>{{ col.cell.respondingLabel }}:</strong>
+              <span v-for="m in col.cell.respondingTo" :key="m" class="member-chip">{{ m }}</span>
             </div>
-            <p v-if="cellFor(mid, r).dissent" class="dissent">
-              <strong>Reasoning:</strong> {{ truncate(cellFor(mid, r).dissent, 140) }}
+            <p v-if="col.cell.dissent" class="dissent">
+              <strong>Reasoning:</strong> {{ truncate(col.cell.dissent, 140) }}
             </p>
-            <p v-if="cellFor(mid, r).citations.length > 0" class="cites">
+            <p v-if="col.cell.citations.length > 0" class="cites">
               <strong>Peer arguments addressed:</strong>
-              <span v-for="(c, i) in cellFor(mid, r).citations" :key="i" class="cite-chip">
+              <span v-for="(c, i) in col.cell.citations" :key="i" class="cite-chip">
                 {{ truncate(c, 80) }}
               </span>
             </p>
@@ -240,7 +244,6 @@ function voteTooltip(vote) {
       </template>
     </div>
 
-    <!-- cellFor + free_text patch: also expose free_text via cellFor -->
   </section>
 
   <TextModal
