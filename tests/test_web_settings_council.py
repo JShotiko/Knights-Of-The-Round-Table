@@ -4,7 +4,7 @@ from pathlib import Path
 from fastapi.testclient import TestClient
 from knights.storage.db import Database
 from knights.storage.settings import (
-    Settings, ModelConfig, CouncilDefaults, load_settings,
+    Settings, ModelConfig, CouncilDefaults, PricingConfig, load_settings,
 )
 from knights.web.app import build_app
 
@@ -200,3 +200,20 @@ def test_save_council_rejects_non_vision_model_for_vision_role(client_with_state
     )
     assert r.status_code == 400
     assert "supports_vision=true" in r.json()["detail"]
+
+
+def test_saving_council_keeps_pricing_section(tmp_path: Path) -> None:
+    """Saving any other settings must not drop the [pricing] section."""
+    db = Database(tmp_path / "t.db"); db.init_schema()
+    settings = Settings(
+        models={"claude": ModelConfig(name="claude", provider="anthropic", enabled=True)},
+        council=CouncilDefaults(chair_model="claude"),
+        pricing=PricingConfig(auto_update=False),
+    )
+    client = TestClient(build_app(db=db, settings=settings, secrets={}, pricing={}, data_dir=tmp_path))
+    r = client.post("/api/v1/settings/council", json={
+        "max_rounds": 8, "stagnation_threshold": 0.95,
+        "chair_model": "claude", "default_normalize_mode": "native",
+    })
+    assert r.status_code == 200
+    assert load_settings(tmp_path / "settings.toml").pricing.auto_update is False
