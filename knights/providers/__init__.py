@@ -65,11 +65,19 @@ def _register_openai() -> None:
 
 def _register_gemini() -> None:
     from google import genai
+    from google.genai import types as gtypes
     from knights.providers.gemini import GeminiProvider
+
+    # Match the Anthropic/OpenAI SDK defaults (10 min, 2 retries); genai has
+    # no retries by default, so one stalled stream would hang a round.
+    http_options = gtypes.HttpOptions(
+        timeout=600_000,  # milliseconds
+        retry_options=gtypes.HttpRetryOptions(attempts=3),
+    )
 
     def factory(model: str, secrets: dict[str, str], pricing: dict[str, ModelPrice]) -> Provider:
         return GeminiProvider(
-            client=genai.Client(api_key=secrets.get("GEMINI_API_KEY", "")),
+            client=genai.Client(api_key=secrets.get("GEMINI_API_KEY", ""), http_options=http_options),
             model=model,
             pricing=pricing,
         )

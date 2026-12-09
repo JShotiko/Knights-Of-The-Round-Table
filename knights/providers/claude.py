@@ -85,7 +85,8 @@ class ClaudeProvider:
             "max_tokens": self._max_tokens,
         }
         if temperature is not None:
-            stream_kwargs["temperature"] = temperature
+            # Claude accepts 0-1; the council form allows up to 2 for other providers.
+            stream_kwargs["temperature"] = min(temperature, 1.0)
         async with self._client.messages.stream(**stream_kwargs) as stream:
             async for event in stream:
                 if (

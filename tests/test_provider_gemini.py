@@ -159,3 +159,20 @@ async def test_gemini_normalize_mode_uses_text_chunks_and_images() -> None:
     assert "Extracted page text" in str_items
     assert "user question" == str_items[-1]
     assert len(non_str) == 1  # one Part for the page render
+
+
+@pytest.mark.asyncio
+async def test_gemini_counts_thinking_tokens_as_output() -> None:
+    usage = MagicMock()
+    usage.prompt_token_count = 5
+    usage.candidates_token_count = 4
+    usage.thoughts_token_count = 100
+    fake_client = MagicMock()
+    fake_client.aio.models.generate_content_stream = AsyncMock(
+        return_value=_AsyncIter([_stream_chunk("ok", usage=usage)]),
+    )
+    pricing = {"gemini-2.5-flash": ModelPrice(input_per_mtok=1.0, output_per_mtok=2.0)}
+    provider = GeminiProvider(client=fake_client, model="gemini-2.5-flash", pricing=pricing)
+    result = await provider.stream(system="s", user_text="u", prepared=PreparedInput(), on_token=lambda _: None)
+    assert result.tokens_out == 104
+    assert result.cost_usd == pytest.approx(5 / 1_000_000 * 1.0 + 104 / 1_000_000 * 2.0)

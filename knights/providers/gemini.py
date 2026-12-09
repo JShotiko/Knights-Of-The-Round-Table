@@ -16,7 +16,7 @@ class GeminiProvider:
         client: genai.Client,
         model: str,
         pricing: dict[str, ModelPrice],
-        max_tokens: int = 4096,
+        max_tokens: int = 16384,  # thinking tokens count against this limit
     ) -> None:
         self._client = client
         self.name = model
@@ -74,10 +74,12 @@ class GeminiProvider:
             if usage is not None:
                 pin = getattr(usage, "prompt_token_count", None)
                 pout = getattr(usage, "candidates_token_count", None)
+                # Thinking tokens are billed as output but reported separately.
+                pthink = getattr(usage, "thoughts_token_count", None)
                 if pin is not None:
                     usage_in = pin
                 if pout is not None:
-                    usage_out = pout
+                    usage_out = pout + (pthink if isinstance(pthink, int) else 0)
 
         text_full = "".join(collected)
         return ProviderResult(
