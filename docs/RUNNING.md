@@ -49,7 +49,7 @@ Run two processes in separate terminals:
 
 # Terminal 2 — Vite dev server with HMR
 cd frontend && npm run dev
-# Vite proxies /api/* and /static to :7777 (see frontend/vite.config.js)
+# Vite proxies /api/* to :7777 (see frontend/vite.config.js)
 # Open http://127.0.0.1:5173/app/
 ```
 
