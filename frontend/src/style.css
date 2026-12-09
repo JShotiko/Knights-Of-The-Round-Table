@@ -388,3 +388,27 @@ pre {
   outline: none;
   box-shadow: var(--focus-ring);
 }
+
+/* A quiet notice that needs attention but isn't an error. */
+.notice-banner {
+  padding: 0.65rem 0.9rem;
+  margin: 0.75rem 0;
+  background: var(--warning-soft);
+  border: 1px solid var(--warning);
+  border-radius: var(--radius);
+  font-size: var(--fs-sm);
+  color: var(--text);
+}
+.notice-banner p { margin: 0.15rem 0; }
+
+/* An action that reads as a link inside a sentence or table cell. */
+button.link-btn {
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--primary);
+  font-size: inherit;
+  font-weight: 600;
+}
+button.link-btn:hover:not(:disabled) { background: none; text-decoration: underline; }

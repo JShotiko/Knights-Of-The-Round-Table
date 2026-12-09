@@ -61,6 +61,10 @@ const monthRows = computed(() =>
   <p v-else-if="error" class="save-error">{{ error }}</p>
 
   <template v-else-if="data">
+    <p v-if="data.unknown_models?.length" class="notice-banner" role="status">
+      No price for <strong>{{ data.unknown_models.join(', ') }}</strong>: their costs count as $0
+      and spend caps can't see them. <router-link to="/settings/pricing">Check pricing</router-link>
+    </p>
     <div class="cards">
       <div class="card">
         <div class="card-label">Today</div>
