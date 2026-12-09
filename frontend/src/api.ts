@@ -157,6 +157,18 @@ export interface PricingRow {
   name: string
   input_per_mtok: number
   output_per_mtok: number
+  // Where the price came from; null when the model has no price at all.
+  source?: 'litellm' | 'manual' | 'local' | null
+  updated_at?: string | null   // ISO UTC: when the source last confirmed it
+  known?: boolean
+}
+
+export interface PricingStatus {
+  auto_update: boolean
+  last_success_at: string | null
+  last_error: string | null
+  unknown_models: string[]     // no price: their cost counts as $0
+  unlisted_models: string[]    // automatic price the latest fetch didn't confirm
 }
 
 // As returned by /api/v1/settings under pending_candidates[]. The endpoint
@@ -173,6 +185,7 @@ export interface SettingsBody {
   council: CouncilSettings
   secrets_masked: Record<string, string>
   pricing_rows: PricingRow[]
+  pricing_status: PricingStatus
   memory_text: string
   pending_candidates: MemoryCandidate[]
 }
@@ -184,6 +197,7 @@ export interface SpendBody {
   monthly_budget_usd: number
   per_model_today: Record<string, number>
   per_model_this_month: Record<string, number>
+  unknown_models: string[]   // no price: costs count as $0, caps can't see them
 }
 
 export interface RunCouncilResponse {
@@ -281,7 +295,13 @@ export const api = {
         : { method: 'POST' },
     ),
   saveCouncil: (data: CouncilSettings) => request<{ ok: boolean }>('/settings/council', json(data)),
-  savePricing: (pricing: PricingRow[]) =>
-    request<{ ok: boolean }>('/settings/pricing', json({ pricing })),
+  // Only the rows the user edited (they become manual); `reset` hands rows
+  // back to the automatic price list.
+  savePricing: (pricing: PricingRow[], reset: string[] = []) =>
+    request<{ ok: boolean }>('/settings/pricing', json({ pricing, reset })),
+  refreshPricing: () =>
+    request<{ changed: string[]; pricing_status: PricingStatus }>('/settings/pricing/refresh', { method: 'POST' }),
+  setPriceAutoUpdate: (enabled: boolean) =>
+    request<{ ok: boolean }>('/settings/pricing/auto-update', json({ enabled })),
   getSpend: () => request<SpendBody>('/spend'),
 }

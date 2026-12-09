@@ -24,3 +24,10 @@ export function formatShortDateTime(iso: string): string {
 export function formatCount(n: number | null | undefined): string {
   return (n || 0).toLocaleString()
 }
+
+const shortDate = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short' })
+
+// "9 Dec": when a price was last confirmed.
+export function formatShortDate(iso: string): string {
+  return shortDate.format(new Date(iso))
+}
