@@ -146,7 +146,6 @@ async def run_session(
     data_dir: Path,
 ) -> None:
     bus = _BUSES.get(session.id) or register_bus(session.id)
-    total_cost = 0.0
     stop_reason = ""
     rounds: list[list[RoundContribution]] = []      # rounds[i] = round (i+1) contributions
 
@@ -250,7 +249,6 @@ async def run_session(
                         on_image_started=_on_image_started,
                         on_image_finished=_on_image_finished,
                     )
-                    total_cost += sum(s.cost_usd for s in summaries)
                     # Re-read from DB so timestamps/ids match what the API
                     # surface will return on /sessions/{id}.
                     persisted = db.list_vision_summaries(session.id)
@@ -333,21 +331,20 @@ async def run_session(
                     },
                 })
             else:
-                total_cost += result
                 successful0 += 1
         if successful0 == 0:
             errors0 = [r for r in results0 if isinstance(r, BaseException)]
             # If everyone was cancelled, treat it as a user-initiated stop, not a failure.
             if bus.cancel_event.is_set():
-                db.set_session_status(session.id, status="cancelled", stop_reason="cancelled", total_cost_usd=total_cost)
+                db.set_session_status(session.id, status="cancelled", stop_reason="cancelled", total_cost_usd=db.session_spend(session.id))
                 await bus.push({"event": "session_finished", "data": {"reason": "cancelled"}})
                 return
             msg = "all members failed: " + "; ".join(str(e) for e in errors0)
-            db.set_session_status(session.id, status="failed", stop_reason=msg, total_cost_usd=total_cost)
+            db.set_session_status(session.id, status="failed", stop_reason=msg, total_cost_usd=db.session_spend(session.id))
             await bus.push({"event": "session_failed", "data": {"message": msg}})
             return
         if bus.cancel_event.is_set():
-            db.set_session_status(session.id, status="cancelled", stop_reason="cancelled", total_cost_usd=total_cost)
+            db.set_session_status(session.id, status="cancelled", stop_reason="cancelled", total_cost_usd=db.session_spend(session.id))
             await bus.push({"event": "session_finished", "data": {"reason": "cancelled"}})
             return
         failed0 = {
@@ -495,7 +492,6 @@ async def run_session(
 
                 round_contribs = list(contribs_dict.values())
                 rounds.append(round_contribs)
-                total_cost += sum(c.cost_usd for c in round_contribs)
                 db.increment_session_rounds(session.id, round_index)
 
                 if not any(c.position for c in round_contribs):
@@ -504,7 +500,7 @@ async def run_session(
                     # end the debate as stagnated with a chair call on nothing.
                     bus.current_round = None
                     msg = f"all members failed in round {round_index}"
-                    db.set_session_status(session.id, status="failed", stop_reason=msg, total_cost_usd=total_cost)
+                    db.set_session_status(session.id, status="failed", stop_reason=msg, total_cost_usd=db.session_spend(session.id))
                     await bus.push({"event": "session_failed", "data": {"message": msg}})
                     return
 
@@ -660,7 +656,6 @@ async def run_session(
             bus.inflight_tasks.add(syn_task)
             try:
                 syn = await syn_task
-                total_cost += syn.cost_usd
                 db.index_session_search(session.id)
             except asyncio.CancelledError:
                 # User pressed /stop during synthesis. Set cancel_event
@@ -711,7 +706,7 @@ async def run_session(
         db.set_session_status(
             session.id, status=final_status,
             stop_reason=stop_reason or "unknown",
-            total_cost_usd=total_cost,
+            total_cost_usd=db.session_spend(session.id),
         )
 
         # ----- Auto-suggest memory candidates (best-effort) -----
@@ -801,11 +796,10 @@ async def run_session(
                                 "memory_suggest auxiliary_calls write failed for %s: %s",
                                 session.id, e,
                             )
-                    total_cost += proposal.cost_usd
                     db.set_session_status(
                         session.id, status=final_status,
                         stop_reason=stop_reason or "unknown",
-                        total_cost_usd=total_cost,
+                        total_cost_usd=db.session_spend(session.id),
                     )
                     candidates_payload = []
                     for content in proposal.candidates:
@@ -825,11 +819,11 @@ async def run_session(
 
         await bus.push({
             "event": "session_finished",
-            "data": {"status": final_status, "stop_reason": stop_reason, "total_cost_usd": total_cost},
+            "data": {"status": final_status, "stop_reason": stop_reason, "total_cost_usd": db.session_spend(session.id)},
         })
 
     except Exception as e:
-        db.set_session_status(session.id, status="failed", stop_reason=str(e), total_cost_usd=total_cost)
+        db.set_session_status(session.id, status="failed", stop_reason=str(e), total_cost_usd=db.session_spend(session.id))
         await bus.push({"event": "session_failed", "data": {"message": str(e)}})
     finally:
         bus.close()
