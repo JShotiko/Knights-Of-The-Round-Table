@@ -179,8 +179,10 @@ async def run_session(
             da_member_id = random.choice(list(member_map.keys()))
 
         # Build the prepared input ONCE per session and reuse across all rounds.
-        prepared = prepare_inputs(
-            session_id=session.id, db=db, mode=session.normalize_mode,
+        # Off the event loop: rendering a big PDF's pages takes seconds of CPU
+        # and would otherwise freeze every request and live stream meanwhile.
+        prepared = await asyncio.to_thread(
+            prepare_inputs, session_id=session.id, db=db, mode=session.normalize_mode,
         )
 
         # Build providers ONCE per session — reused across all rounds.

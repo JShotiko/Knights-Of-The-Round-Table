@@ -250,3 +250,29 @@ def test_runner_emits_memory_candidates_event(tmp_path: Path, monkeypatch) -> No
     # Persisted as 'pending'
     pending = db.list_memory_candidates(session_id=sid, status="pending")
     assert len(pending) == 2
+
+
+def test_pdf_prep_runs_off_the_event_loop(client, monkeypatch) -> None:
+    """Rendering a big PDF takes seconds; on the event loop it would freeze
+    every other request and live stream until it finished."""
+    import asyncio
+    from knights.files import builder
+    from knights.providers.base import PreparedInput
+
+    c, db, tmp, captured = client
+    where: list[str] = []
+
+    def fake_prepare(**kw):
+        try:
+            asyncio.get_running_loop()
+            where.append("event loop")
+        except RuntimeError:
+            where.append("worker thread")
+        return PreparedInput(mode=kw["mode"])
+
+    monkeypatch.setattr(builder, "prepare_inputs", fake_prepare)
+    r = c.post("/api/v1/council/run", data={"query": "Q", "member": ["x"]},
+               follow_redirects=False)
+    _drain_stream(c, r.json()["session_id"])
+
+    assert where == ["worker thread"]

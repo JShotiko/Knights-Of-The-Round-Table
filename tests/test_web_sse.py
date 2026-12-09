@@ -20,7 +20,10 @@ def client(tmp_path: Path, monkeypatch) -> TestClient:
     from knights.web import runner
     monkeypatch.setattr(runner, "build_provider",
         lambda model_name, secrets, pricing, settings_: FakeProvider(name=model_name, scripted=["streamed!"]))
-    return TestClient(app)
+    # `with` keeps one event loop alive across requests, as uvicorn does, so
+    # the background run survives the POST that started it.
+    with TestClient(app) as c:
+        yield c
 
 
 def test_sse_endpoint_emits_events(client: TestClient) -> None:
@@ -73,21 +76,20 @@ def test_sse_emits_session_failed_when_provider_fails(monkeypatch, tmp_path) -> 
     monkeypatch.setattr(runner, "build_provider",
         lambda model_name, secrets, pricing, settings_: BoomProvider())
     app = build_app(db=db, settings=settings, secrets={}, pricing={})
-    client = TestClient(app)
-
-    r = client.post("/api/v1/council/run",
-        data={"query": "Q", "member": ["x"]}, follow_redirects=False)
-    sid = r.json()["session_id"]
-    with client.stream("GET", f"/api/council/{sid}/stream") as s:
-        events = []
-        current = None
-        for line in s.iter_lines():
-            if not line:
-                continue
-            if line.startswith("event:"):
-                current = line.split(":", 1)[1].strip()
-            elif line.startswith("data:"):
-                events.append({"event": current, "data": json.loads(line.split(":", 1)[1].strip())})
-                if current == "session_failed":
-                    break
-    assert any(e["event"] == "session_failed" and "boom" in e["data"]["message"] for e in events)
+    with TestClient(app) as client:
+        r = client.post("/api/v1/council/run",
+            data={"query": "Q", "member": ["x"]}, follow_redirects=False)
+        sid = r.json()["session_id"]
+        with client.stream("GET", f"/api/council/{sid}/stream") as s:
+            events = []
+            current = None
+            for line in s.iter_lines():
+                if not line:
+                    continue
+                if line.startswith("event:"):
+                    current = line.split(":", 1)[1].strip()
+                elif line.startswith("data:"):
+                    events.append({"event": current, "data": json.loads(line.split(":", 1)[1].strip())})
+                    if current == "session_failed":
+                        break
+        assert any(e["event"] == "session_failed" and "boom" in e["data"]["message"] for e in events)
