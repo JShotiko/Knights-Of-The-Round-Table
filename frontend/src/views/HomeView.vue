@@ -305,7 +305,7 @@ async function onSubmit() {
           Files
           <InfoButton>
             Optional. PDFs, images (jpg/png), and text/markdown files are supported.
-            Up to 50 MB per file, 200 MB total.
+            Up to 100 MB per file, 400 MB total.
           </InfoButton>
         </legend>
         <input

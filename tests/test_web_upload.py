@@ -111,7 +111,7 @@ def test_upload_dedupe_collisions(client) -> None:
 
 def test_upload_rejects_oversized_file(client) -> None:
     c, _, _ = client
-    big = b"x" * (50 * 1024 * 1024 + 1)
+    big = b"x" * (100 * 1024 * 1024 + 1)
     r = c.post(
         "/api/v1/council/run",
         data={"query": "Q", "member": ["x"]},
@@ -121,10 +121,10 @@ def test_upload_rejects_oversized_file(client) -> None:
     assert r.status_code == 400
 
 
-def test_upload_rejects_total_exceeding_200mb(client) -> None:
+def test_upload_rejects_total_exceeding_400mb(client) -> None:
     c, _, _ = client
-    # 5 files of ~45 MB each = 225 MB total
-    big = b"x" * (45 * 1024 * 1024)
+    # 5 files of ~90 MB each = 450 MB total (each under the per-file cap)
+    big = b"x" * (90 * 1024 * 1024)
     r = c.post(
         "/api/v1/council/run",
         data={"query": "Q", "member": ["x"]},
