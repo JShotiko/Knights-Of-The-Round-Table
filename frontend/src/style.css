@@ -15,7 +15,7 @@
   --border-strong: #cbc1de;
   --text: #1a1233;
   --text-muted: #5e577a;
-  --text-faint: #8b85a3;
+  --text-faint: #6f6989;          /* ≥4.6:1 on every light surface (WCAG AA) */
 
   --primary: #6d28d9;            /* violet-700 — darker than before */
   --primary-hover: #5b21b6;       /* violet-800 */
@@ -23,11 +23,13 @@
   --primary-on: #ffffff;
 
   --accent: #db2777;              /* pink-600 — replaces gold */
-  --success: #0d9488;             /* teal-600 */
+  /* Status colors are -700 shades: the -600s measured 3.3–3.9:1 on their soft
+     backgrounds, below AA for the small text they're used for. */
+  --success: #0f766e;             /* teal-700 */
   --success-soft: #ccfbf1;        /* teal-100 */
-  --danger: #e11d48;              /* rose-600 */
+  --danger: #be123c;              /* rose-700 */
   --danger-soft: #ffe4e6;         /* rose-100 */
-  --warning: #0891b2;             /* cyan-600 — replaces yellow */
+  --warning: #0e7490;             /* cyan-700 — replaces yellow */
   --warning-soft: #cffafe;        /* cyan-100 */
 
   --shadow-sm: 0 1px 2px rgba(26, 18, 51, 0.05);
@@ -45,7 +47,7 @@
   --border-strong: #4a3d76;
   --text: #ede9fe;                /* light violet */
   --text-muted: #b0a3d4;
-  --text-faint: #7d6ea2;
+  --text-faint: #9586bb;          /* ≥4.5:1 on every dark surface (WCAG AA) */
 
   --primary: #a78bfa;             /* violet-400 — vibrant on dark */
   --primary-hover: #c4b5fd;       /* violet-300 */
@@ -66,7 +68,27 @@
   --focus-ring: 0 0 0 3px rgba(167, 139, 250, 0.30);
 }
 
+/* Theme-independent scales. Every font-size and border-radius in the app
+   uses one of these — no literals. */
+:root {
+  --fs-xs: 0.75rem;
+  --fs-sm: 0.875rem;
+  --fs-base: 1rem;
+  --fs-md: 1.1rem;
+  --fs-lg: 1.35rem;
+  --fs-xl: 1.75rem;
+
+  --radius-sm: 6px;
+  --radius: 8px;
+  --radius-lg: 12px;
+  --radius-pill: 999px;
+}
+
 *, *::before, *::after { box-sizing: border-box; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
 
 html, body {
   margin: 0;
@@ -86,15 +108,18 @@ html, body {
   margin: 0 auto;
   padding: 1.5rem 1.5rem 4rem;
 }
+@media (max-width: 600px) {
+  #app { padding: 1rem 1rem 3rem; }
+}
 
 a { color: var(--primary); text-decoration: none; }
 a:hover { text-decoration: underline; }
 
-h2 { font-size: 1.5rem; font-weight: 700; margin: 1.25rem 0 0.5rem; letter-spacing: -0.01em; }
-h3 { font-size: 1.1rem; font-weight: 600; margin: 0 0 0.75rem; letter-spacing: -0.005em; }
-h4 { font-size: 0.95rem; font-weight: 600; margin: 0 0 0.5rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em; }
+h2 { font-size: var(--fs-lg); font-weight: 700; margin: 1.25rem 0 0.5rem; letter-spacing: -0.01em; }
+h3 { font-size: var(--fs-md); font-weight: 600; margin: 0 0 0.75rem; letter-spacing: -0.005em; }
+h4 { font-size: var(--fs-base); font-weight: 600; margin: 0 0 0.5rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em; }
 
-label { display: block; font-weight: 500; color: var(--text); margin: 0.75rem 0 0.4rem; font-size: 0.9rem; }
+label { display: block; font-weight: 500; color: var(--text); margin: 0.75rem 0 0.4rem; font-size: var(--fs-sm); }
 
 input[type="text"],
 input[type="number"],
@@ -105,10 +130,10 @@ textarea,
 select {
   width: 100%;
   font-family: inherit;
-  font-size: 0.95rem;
+  font-size: var(--fs-base);
   padding: 0.6rem 0.75rem;
   border: 1px solid var(--border-strong);
-  border-radius: 8px;
+  border-radius: var(--radius);
   background: var(--surface);
   color: var(--text);
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
@@ -117,10 +142,10 @@ select {
 input[type="file"] {
   width: 100%;
   font-family: inherit;
-  font-size: 0.9rem;
+  font-size: var(--fs-sm);
   padding: 0.5rem;
   border: 1px dashed var(--border-strong);
-  border-radius: 8px;
+  border-radius: var(--radius);
   background: var(--surface-2);
   color: var(--text);
   cursor: pointer;
@@ -130,11 +155,11 @@ input[type="file"]::file-selector-button {
   margin-right: 0.75rem;
   padding: 0.5rem 0.9rem;
   border: 1px solid var(--border-strong);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: var(--surface);
   color: var(--text);
   font-family: inherit;
-  font-size: 0.9rem;
+  font-size: var(--fs-sm);
   cursor: pointer;
 }
 
@@ -171,7 +196,7 @@ select {
 
 fieldset {
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius-lg);
   padding: 1rem 1.25rem;
   margin: 1rem 0;
   background: var(--surface-2);
@@ -179,7 +204,7 @@ fieldset {
 
 legend {
   font-weight: 600;
-  font-size: 0.78rem;
+  font-size: var(--fs-xs);
   text-transform: uppercase;
   letter-spacing: 0.06em;
   color: var(--text-muted);
@@ -200,12 +225,12 @@ button, .btn {
   gap: 0.4rem;
   padding: 0.55rem 1.1rem;
   font-family: inherit;
-  font-size: 0.92rem;
+  font-size: var(--fs-sm);
   font-weight: 500;
   border: 1px solid var(--border-strong);
-  border-radius: 8px;
+  border-radius: var(--radius);
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: color 0.15s ease, background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
   background: var(--surface);
   color: var(--text);
 }
@@ -245,7 +270,7 @@ button.danger:hover, .danger:hover {
 section {
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   padding: 1.5rem;
   margin: 1rem 0;
   box-shadow: var(--shadow-sm);
@@ -256,16 +281,16 @@ code {
   font-size: 0.88em;
   background: var(--surface-2);
   padding: 0.1rem 0.4rem;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
 }
 
 pre {
   font-family: "SF Mono", Monaco, "Roboto Mono", Consolas, monospace;
-  font-size: 0.88rem;
+  font-size: var(--fs-sm);
   line-height: 1.55;
   background: var(--surface-2);
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius);
   padding: 0.85rem 1rem;
   overflow-x: auto;
   white-space: pre-wrap;
@@ -287,16 +312,33 @@ pre {
   text-transform: none;
   letter-spacing: 0;
 }
-.md h1 { font-size: 1.25rem; }
-.md h2 { font-size: 1.15rem; }
-.md h3 { font-size: 1.05rem; }
-.md h4 { font-size: 0.95rem; }
+.md h1 { font-size: var(--fs-md); }
+.md h2 { font-size: var(--fs-md); }
+.md h3 { font-size: var(--fs-base); }
+.md h4 { font-size: var(--fs-base); }
 .md pre code { background: none; padding: 0; font-size: inherit; }
 .md blockquote { padding-left: 0.85rem; border-left: 3px solid var(--border-strong); color: var(--text-muted); }
 .md table { border-collapse: collapse; display: block; overflow-x: auto; margin: 0 0 0.75em; }
 .md th, .md td { border: 1px solid var(--border); padding: 0.3rem 0.6rem; }
 
-.meta { color: var(--text-muted); font-size: 0.85rem; }
+/* Session status pill — one definition for the sidebar and the session page.
+   "cancelled" is deliberately neutral: the user stopped it, nothing broke. */
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.15rem 0.6rem;
+  border-radius: var(--radius-pill);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  background: var(--surface-3);
+  color: var(--text-muted);
+}
+.status-pill.status-consensus { background: var(--success-soft); color: var(--success); }
+.status-pill.status-running { background: var(--primary-soft); color: var(--primary); }
+.status-pill.status-failed { background: var(--danger-soft); color: var(--danger); }
+.status-pill.status-stagnated, .status-pill.status-capped { background: var(--warning-soft); color: var(--warning); }
+
+.meta { color: var(--text-muted); font-size: var(--fs-sm); }
 .empty { color: var(--text-faint); font-style: italic; text-align: center; padding: 2rem; }
 
 .spinner { display: inline-block; animation: spin 1s linear infinite; }

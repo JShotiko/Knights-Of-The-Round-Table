@@ -1,4 +1,5 @@
 <script setup>
+import { formatUsd } from '../../format'
 defineProps({
   perMember: { type: Array, required: true },
   totalTokensIn: { type: Number, default: 0 },
@@ -9,7 +10,6 @@ defineProps({
 
 <template>
   <section class="cost-footer">
-    <h3>Cost &amp; tokens</h3>
     <table>
       <thead>
         <tr><th>Member</th><th>Model</th><th>In</th><th>Out</th><th>Cost</th></tr>
@@ -20,13 +20,13 @@ defineProps({
           <td><code>{{ p.model }}</code></td>
           <td>{{ p.tokens_in }}</td>
           <td>{{ p.tokens_out }}</td>
-          <td>${{ p.cost_usd.toFixed(4) }}</td>
+          <td>{{ formatUsd(p.cost_usd) }}</td>
         </tr>
         <tr class="total">
           <td colspan="2"><strong>Total</strong></td>
           <td>{{ totalTokensIn }}</td>
           <td>{{ totalTokensOut }}</td>
-          <td><strong>${{ totalCostUsd.toFixed(4) }}</strong></td>
+          <td><strong>{{ formatUsd(totalCostUsd) }}</strong></td>
         </tr>
       </tbody>
     </table>
@@ -43,7 +43,7 @@ defineProps({
 
 .cost-footer th {
   text-align: left;
-  font-size: 0.74rem;
+  font-size: var(--fs-xs);
   text-transform: uppercase;
   letter-spacing: 0.06em;
   color: var(--text-muted);
@@ -55,7 +55,7 @@ defineProps({
 .cost-footer td {
   padding: 0.55rem 0.75rem;
   border-bottom: 1px solid var(--border);
-  font-size: 0.9rem;
+  font-size: var(--fs-sm);
 }
 
 .cost-footer tr:last-child td { border-bottom: none; }

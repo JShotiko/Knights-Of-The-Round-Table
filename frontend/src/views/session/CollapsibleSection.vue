@@ -23,11 +23,15 @@ function toggle() { open.value = !open.value }
 
 <template>
   <section class="collapsible" :class="{ open }">
-    <header @click="toggle">
-      <span class="chevron">{{ open ? '▾' : '▸' }}</span>
-      <h3>{{ title }}</h3>
-      <span v-if="badge" class="badge">{{ badge }}</span>
-    </header>
+    <h3 class="heading">
+      <!-- A real button so the section opens from the keyboard and screen
+           readers announce its state. -->
+      <button type="button" class="toggle" :aria-expanded="open" @click="toggle">
+        <span class="chevron" aria-hidden="true">▸</span>
+        <span class="title">{{ title }}</span>
+        <span v-if="badge" class="badge">{{ badge }}</span>
+      </button>
+    </h3>
     <div v-show="open" class="body">
       <slot />
     </div>
@@ -38,50 +42,62 @@ function toggle() { open.value = !open.value }
 .collapsible {
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   margin: 1rem 0;
+  /* The global `section` rule pads every section; here the toggle and body
+     carry their own padding, so a collapsed bar is one line tall. */
+  padding: 0;
   box-shadow: var(--shadow-sm);
   overflow: hidden;
 }
 
-header {
+.heading { margin: 0; font-size: var(--fs-md); }
+
+.toggle {
   display: flex;
   align-items: center;
   gap: 0.6rem;
+  width: 100%;
   padding: 0.85rem 1.25rem;
-  cursor: pointer;
-  user-select: none;
+  border: 0;
+  border-radius: 0;
   background: var(--surface);
-  transition: background-color 0.1s ease;
+  color: var(--text);
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  box-shadow: none;
 }
+.toggle:hover { background: var(--surface-2); }
+.toggle:focus-visible { outline: none; box-shadow: inset var(--focus-ring); }
 
-header:hover { background: var(--surface-2); }
-
-.collapsible.open header { border-bottom: 1px solid var(--border); }
+.collapsible.open .toggle { border-bottom: 1px solid var(--border); }
 
 .chevron {
-  font-size: 0.8rem;
+  font-size: var(--fs-sm);
   color: var(--text-muted);
   width: 1rem;
   display: inline-block;
+  transition: transform 0.15s ease;
 }
+.collapsible.open .chevron { transform: rotate(90deg); }
 
-header h3 {
-  margin: 0;
-  font-size: 1.05rem;
-  flex: 1;
-  min-width: 0;
-}
+.title { flex: 1; min-width: 0; }
 
-header .badge {
+.badge {
   background: var(--surface-2);
   border: 1px solid var(--border);
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   padding: 0.15rem 0.6rem;
-  font-size: 0.75rem;
+  font-size: var(--fs-xs);
   color: var(--text-muted);
   font-weight: 600;
 }
 
 .body { padding: 1.25rem 1.5rem; }
+
+@media (max-width: 600px) {
+  .toggle { padding: 0.85rem 1rem; }
+  .body { padding: 1rem; }
+}
 </style>

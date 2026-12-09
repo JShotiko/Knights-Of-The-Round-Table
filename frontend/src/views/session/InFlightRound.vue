@@ -76,7 +76,7 @@ const progressLabel = computed(() => {
 .in-flight-round {
   background: var(--surface);
   border: 1px solid var(--primary-soft);
-  border-radius: 10px;
+  border-radius: var(--radius-lg);
   padding: 1.25rem 1.5rem;
   margin: 1rem 0;
   box-shadow: var(--shadow-sm);
@@ -91,7 +91,7 @@ const progressLabel = computed(() => {
   background: linear-gradient(90deg, var(--primary), var(--accent), var(--primary));
   background-size: 200% 100%;
   animation: scroll-gradient 2s linear infinite;
-  border-radius: 10px 10px 0 0;
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
 }
 
 @keyframes scroll-gradient {
@@ -108,7 +108,7 @@ const progressLabel = computed(() => {
 
 .header h4 {
   margin: 0;
-  font-size: 0.95rem;
+  font-size: var(--fs-base);
   display: flex;
   align-items: center;
   gap: 0.5rem;
@@ -117,15 +117,15 @@ const progressLabel = computed(() => {
 .badge.live {
   background: var(--primary-soft);
   color: var(--primary);
-  font-size: 0.7rem;
+  font-size: var(--fs-xs);
   font-weight: 600;
   padding: 0.15rem 0.55rem;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   text-transform: uppercase;
   letter-spacing: 0.04em;
 }
 
-.progress { font-size: 0.82rem; color: var(--text-muted); }
+.progress { font-size: var(--fs-sm); color: var(--text-muted); }
 
 .tabs {
   display: flex;
@@ -139,7 +139,7 @@ const progressLabel = computed(() => {
   border: none;
   background: transparent;
   color: var(--text-muted);
-  font-size: 0.88rem;
+  font-size: var(--fs-sm);
   font-weight: 500;
   cursor: pointer;
   border-bottom: 2px solid transparent;
@@ -152,8 +152,8 @@ const progressLabel = computed(() => {
 
 .tab:hover { color: var(--text); }
 .tab.active { color: var(--primary); border-bottom-color: var(--primary); font-weight: 600; }
-.tab code { background: transparent; padding: 0; font-size: 0.85rem; }
-.tab .hint { font-size: 0.75rem; color: var(--text-faint); }
+.tab code { background: transparent; padding: 0; font-size: var(--fs-sm); }
+.tab .hint { font-size: var(--fs-xs); color: var(--text-faint); }
 
 .status-dot {
   width: 8px;
@@ -184,11 +184,11 @@ const progressLabel = computed(() => {
   background: var(--surface-2);
   white-space: pre-wrap;
   font-family: -apple-system, BlinkMacSystemFont, sans-serif;
-  font-size: 0.92rem;
+  font-size: var(--fs-sm);
   line-height: 1.6;
   padding: 1rem 1.25rem;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius);
   max-height: 400px;
   overflow-y: auto;
 }
@@ -207,7 +207,7 @@ const progressLabel = computed(() => {
   background: var(--danger-soft);
   color: var(--danger);
   padding: 0.6rem 0.85rem;
-  border-radius: 8px;
-  font-size: 0.9rem;
+  border-radius: var(--radius);
+  font-size: var(--fs-sm);
 }
 </style>

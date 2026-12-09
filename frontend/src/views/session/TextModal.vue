@@ -65,7 +65,7 @@ onBeforeUnmount(() => {
 .modal {
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 14px;
+  border-radius: var(--radius-lg);
   box-shadow: 0 10px 50px rgba(0, 0, 0, 0.5);
   max-width: 800px;
   width: 100%;
@@ -81,18 +81,18 @@ header {
   padding: 1rem 1.25rem;
   border-bottom: 1px solid var(--border);
 }
-header h3 { margin: 0; font-size: 1.05rem; }
+header h3 { margin: 0; font-size: var(--fs-base); }
 
 .close {
   width: 2rem;
   height: 2rem;
-  font-size: 1.4rem;
+  font-size: var(--fs-lg);
   line-height: 1;
   border: none;
   background: transparent;
   color: var(--text-muted);
   cursor: pointer;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   transition: background-color 0.15s ease, color 0.15s ease;
 }
 .close:hover { background: var(--surface-2); color: var(--text); }
@@ -110,8 +110,8 @@ header h3 { margin: 0; font-size: 1.05rem; }
   display: inline-flex;
   align-items: center;
   padding: 0.15rem 0.6rem;
-  border-radius: 999px;
-  font-size: 0.75rem;
+  border-radius: var(--radius-pill);
+  font-size: var(--fs-xs);
   font-weight: 600;
   text-transform: lowercase;
 }
@@ -120,7 +120,7 @@ header h3 { margin: 0; font-size: 1.05rem; }
 .confidence { background: var(--surface-3); color: var(--text-muted); border: 1px solid var(--border); }
 .role { background: var(--primary-soft); color: var(--primary); }
 .model { background: var(--surface); border: 1px solid var(--border); color: var(--text); }
-.model code { background: transparent; padding: 0; font-size: 0.78rem; }
+.model code { background: transparent; padding: 0; font-size: var(--fs-xs); }
 
 .content {
   margin: 0;
@@ -128,7 +128,7 @@ header h3 { margin: 0; font-size: 1.05rem; }
   overflow-y: auto;
   white-space: pre-wrap;
   font-family: -apple-system, BlinkMacSystemFont, sans-serif;
-  font-size: 0.95rem;
+  font-size: var(--fs-base);
   line-height: 1.6;
   color: var(--text);
 }

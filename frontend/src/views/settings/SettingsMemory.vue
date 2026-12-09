@@ -132,13 +132,13 @@ async function discardCandidate(c) {
 <style scoped>
 .memory-form textarea {
   font-family: "SF Mono", Monaco, "Roboto Mono", Consolas, monospace;
-  font-size: 0.92rem;
+  font-size: var(--fs-sm);
   margin-bottom: 0.75rem;
 }
 
 .actions { display: flex; gap: 0.75rem; align-items: center; }
-.saved-flash { color: var(--success); font-size: 0.9rem; }
-.save-error { color: var(--danger); font-size: 0.9rem; }
+.saved-flash { color: var(--success); font-size: var(--fs-sm); }
+.save-error { color: var(--danger); font-size: var(--fs-sm); }
 .wipe-btn { background: var(--danger-soft); color: var(--danger); border-color: var(--danger-soft); }
 .wipe-btn:hover:not(:disabled) { background: var(--danger); color: white; }
 
@@ -162,7 +162,7 @@ async function discardCandidate(c) {
 .candidates li {
   padding: 0.75rem;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius);
   margin-bottom: 0.5rem;
   background: var(--surface-2);
   display: flex;
@@ -174,5 +174,5 @@ async function discardCandidate(c) {
 .candidates code { background: transparent; padding: 0; flex: 1; min-width: 200px; }
 
 .cand-actions { display: flex; gap: 0.4rem; align-items: center; }
-.cand-actions button { font-size: 0.85rem; padding: 0.3rem 0.7rem; }
+.cand-actions button { font-size: var(--fs-sm); padding: 0.3rem 0.7rem; }
 </style>

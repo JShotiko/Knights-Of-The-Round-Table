@@ -35,10 +35,23 @@ const explainer = computed(() => {
     case 'cancelled':
       return `You stopped this run after ${n} round${n === 1 ? '' : 's'}.`
     case 'failed':
-      return `All members errored at round 0. ${props.session.stop_reason || ''}`
+      return `Every member errored, so the council produced no answer.`
     default:
       return ''
   }
+})
+
+// The agreed answer, stated up front. The server's majority_position clusters
+// near-identical phrasings; fall back to the most descriptive agreeing position.
+const consensusAnswer = computed(() => {
+  if (props.session.status !== 'consensus') return ''
+  const lastRound = props.rounds[props.rounds.length - 1]
+  if (!lastRound) return ''
+  if (lastRound.majority_position) return lastRound.majority_position
+  const agreeing = (lastRound.contributions || [])
+    .filter(c => c.vote === 'agree' && c.position)
+    .map(c => c.position)
+  return agreeing.sort((a, b) => b.length - a.length)[0] || ''
 })
 
 // Compute richer "why it ended" detail using the actual round data.
@@ -87,9 +100,8 @@ const whyDetail = computed(() => {
     case 'failed':
       return {
         rule: 'Hard failure',
-        body: `All council members errored at round 0 — no debate could start. `
-          + `${props.session.stop_reason || ''}. Check the dev server log for the underlying `
-          + `provider error (usually a missing API key or wrong model name).`,
+        body: `${props.session.stop_reason || 'Every member errored'}. Check the server log `
+          + `for the underlying provider error (usually a missing API key or a wrong model name).`,
       }
     default:
       return null
@@ -149,7 +161,7 @@ function voteTooltip(vote) {
     :class="`status-${session.status}`"
   >
     <header>
-      <span class="status-icon">
+      <span class="status-icon" aria-hidden="true">
         <span v-if="session.status === 'consensus'">✓</span>
         <span v-else-if="session.status === 'failed'">✗</span>
         <span v-else>•</span>
@@ -160,18 +172,20 @@ function voteTooltip(vote) {
       </div>
     </header>
 
-    <div v-if="whyDetail" class="why-detail">
-      <h4>Why it ended — <span class="rule-tag">{{ whyDetail.rule }}</span></h4>
-      <p>{{ whyDetail.body }}</p>
-    </div>
+    <p v-if="consensusAnswer" class="answer">
+      <span class="answer-label">The council's answer</span>
+      {{ consensusAnswer }}
+    </p>
 
-    <div v-if="finalPositions.length > 0" class="final-positions">
-      <h4>
-        Final positions
-        <span class="vote-help" title="The vote field shows whether each member endorsed the council's emerging consensus. 'agree' = they thought the room was landing on the right answer; 'disagree' = they thought the room was missing it. It's NOT a pairwise vote.">
-          ⓘ what do these mean?
-        </span>
-      </h4>
+    <details v-if="finalPositions.length > 0" class="more final-positions">
+      <summary>
+        How each member voted
+        <span class="count">{{ finalPositions.length }}</span>
+      </summary>
+      <p class="vote-help">
+        "agree" means the member endorsed where the council was landing; "disagree" means they
+        thought it was missing the answer. It isn't a vote between members.
+      </p>
       <ul>
         <li v-for="p in finalPositions" :key="p.member_id" class="final-row">
           <div class="row-head">
@@ -212,17 +226,18 @@ function voteTooltip(vote) {
           <code>agree</code> for consensus, so the chair synthesized.
         </span>
       </p>
-    </div>
+    </details>
 
-    <div v-if="synthesis" class="synthesis-pointer">
-      <strong>Chair synthesis</strong> by <code>{{ synthesis.chair_model }}</code> — see below.
-    </div>
+    <details v-if="whyDetail" class="more why-detail">
+      <summary>Why it ended <span class="rule-tag">{{ whyDetail.rule }}</span></summary>
+      <p>{{ whyDetail.body }}</p>
+    </details>
   </section>
 </template>
 
 <style scoped>
 .result-banner {
-  border-radius: 14px;
+  border-radius: var(--radius-lg);
   padding: 1.5rem 1.75rem;
   margin: 1rem 0 1.5rem;
   border: 2px solid var(--border);
@@ -239,11 +254,12 @@ function voteTooltip(vote) {
   border-color: var(--warning);
   background: linear-gradient(135deg, var(--warning-soft) 0%, var(--surface) 70%);
 }
-.result-banner.status-cancelled,
 .result-banner.status-failed {
   border-color: var(--danger);
   background: linear-gradient(135deg, var(--danger-soft) 0%, var(--surface) 70%);
 }
+/* Cancelled is the user's own action, not an error: neutral, not red. */
+.result-banner.status-cancelled { border-color: var(--border-strong); }
 
 header {
   display: flex;
@@ -252,7 +268,7 @@ header {
 }
 
 .status-icon {
-  font-size: 2rem;
+  font-size: var(--fs-lg);
   line-height: 1;
   width: 2.5rem;
   height: 2.5rem;
@@ -263,69 +279,88 @@ header {
   font-weight: 700;
   flex-shrink: 0;
 }
-.status-consensus .status-icon { background: var(--success); color: white; }
+.status-consensus .status-icon { background: var(--success); color: var(--surface); }
 .status-stagnated .status-icon,
-.status-capped .status-icon { background: var(--warning); color: white; }
-.status-cancelled .status-icon,
-.status-failed .status-icon { background: var(--danger); color: white; }
+.status-capped .status-icon { background: var(--warning); color: var(--surface); }
+.status-failed .status-icon { background: var(--danger); color: var(--surface); }
+.status-cancelled .status-icon { background: var(--surface-3); color: var(--text-muted); }
 
-header h3 { margin: 0; font-size: 1.35rem; font-weight: 700; }
-.explainer { margin: 0.25rem 0 0; color: var(--text-muted); font-size: 0.95rem; }
+header h3 { margin: 0; font-size: var(--fs-lg); font-weight: 700; }
+.explainer { margin: 0.25rem 0 0; color: var(--text-muted); font-size: var(--fs-base); }
 
-.why-detail {
-  margin-top: 1.25rem;
-  padding: 0.9rem 1.1rem;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 8px;
+/* The agreed answer — the largest text in the banner after the verdict. */
+.answer {
+  margin: 1.25rem 0 0;
+  font-size: var(--fs-md);
+  font-weight: 600;
+  line-height: 1.45;
+  color: var(--text);
+  overflow-wrap: anywhere;
 }
-.why-detail h4 {
-  margin: 0 0 0.4rem;
-  font-size: 0.78rem;
+.answer-label {
+  display: block;
+  margin-bottom: 0.25rem;
+  font-size: var(--fs-xs);
+  font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.06em;
-  color: var(--text-muted);
+  color: var(--success);
+}
+
+/* Secondary detail lives behind quiet disclosures. */
+.more {
+  margin-top: 1rem;
+  border-top: 1px solid var(--border);
+  padding-top: 0.75rem;
+}
+.more > summary {
   display: flex;
   align-items: center;
   gap: 0.5rem;
+  min-height: 2rem;
+  cursor: pointer;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--text-muted);
+  list-style: none;
 }
+.more > summary::-webkit-details-marker { display: none; }
+.more > summary::before {
+  content: '▸';
+  display: inline-block;
+  width: 1rem;
+  transition: transform 0.15s ease;
+}
+.more[open] > summary::before { transform: rotate(90deg); }
+.more > summary:hover { color: var(--text); }
+.more .count {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  padding: 0 0.5rem;
+  font-size: var(--fs-xs);
+}
+
 .why-detail .rule-tag {
   background: var(--surface-2);
   border: 1px solid var(--border);
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   padding: 0.05rem 0.55rem;
-  text-transform: none;
-  letter-spacing: 0;
   font-weight: 600;
-  font-size: 0.72rem;
+  font-size: var(--fs-xs);
   color: var(--text);
 }
 .why-detail p {
-  margin: 0;
-  font-size: 0.92rem;
+  margin: 0.5rem 0 0;
+  font-size: var(--fs-sm);
   line-height: 1.55;
   color: var(--text);
 }
 
-.final-positions { margin-top: 1.25rem; }
-.final-positions h4 {
-  margin: 0 0 0.5rem;
-  font-size: 0.78rem;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: var(--text-muted);
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-}
 .vote-help {
-  font-size: 0.72rem;
-  font-weight: 500;
-  letter-spacing: 0;
-  text-transform: none;
-  color: var(--primary);
-  cursor: help;
-  border-bottom: 1px dotted var(--primary);
+  margin: 0.5rem 0 0.75rem;
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
 }
 
 .majority-note {
@@ -333,23 +368,23 @@ header h3 { margin: 0; font-size: 1.35rem; font-weight: 700; }
   padding: 0.7rem 0.85rem;
   background: var(--surface);
   border-left: 3px solid var(--primary);
-  border-radius: 0 8px 8px 0;
-  font-size: 0.92rem;
+  border-radius: 0 var(--radius) var(--radius) 0;
+  font-size: var(--fs-sm);
   line-height: 1.5;
   color: var(--text);
 }
 .majority-note em { font-style: normal; font-weight: 600; }
 .majority-note .meta { color: var(--text-muted); }
-.majority-note code { background: var(--surface-2); padding: 0.05rem 0.35rem; border-radius: 4px; font-size: 0.82rem; }
+.majority-note code { background: var(--surface-2); padding: 0.05rem 0.35rem; border-radius: var(--radius-sm); font-size: var(--fs-sm); }
+
+/* One divider per member instead of card → column → chip boxes. */
 .final-positions > ul { list-style: none; padding: 0; margin: 0; }
 .final-positions > ul > li.final-row {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  padding: 0.65rem 0.85rem;
-  margin-bottom: 0.5rem;
-  font-size: 0.92rem;
+  padding: 0.75rem 0;
+  border-bottom: 1px solid var(--border);
+  font-size: var(--fs-sm);
 }
+.final-positions > ul > li.final-row:last-child { border-bottom: 0; }
 .row-head {
   display: flex;
   align-items: center;
@@ -357,29 +392,19 @@ header h3 { margin: 0; font-size: 1.35rem; font-weight: 700; }
   flex-wrap: wrap;
 }
 .pros-cons {
-  margin-top: 0.65rem;
-  padding-top: 0.65rem;
-  border-top: 1px dashed var(--border);
+  margin-top: 0.5rem;
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 0.85rem;
+  gap: 0.5rem 1.5rem;
 }
 @media (max-width: 720px) {
   .pros-cons { grid-template-columns: 1fr; }
 }
-.pros, .cons {
-  background: var(--surface-2);
-  border-radius: 6px;
-  padding: 0.55rem 0.75rem;
-}
-.pros { border-left: 3px solid var(--success); }
-.cons { border-left: 3px solid var(--warning); }
 .pros h5, .cons h5 {
-  margin: 0 0 0.35rem;
-  font-size: 0.72rem;
+  margin: 0 0 0.25rem;
+  font-size: var(--fs-xs);
   text-transform: uppercase;
   letter-spacing: 0.05em;
-  color: var(--text-muted);
   font-weight: 600;
 }
 .pros h5 { color: var(--success); }
@@ -390,20 +415,20 @@ header h3 { margin: 0; font-size: 1.35rem; font-weight: 700; }
   margin: 0;
 }
 .pros li, .cons li {
-  font-size: 0.86rem;
+  font-size: var(--fs-sm);
   line-height: 1.45;
   color: var(--text);
   margin: 0.15rem 0;
 }
-.final-positions code { background: transparent; padding: 0; font-weight: 600; font-size: 0.88rem; }
-.final-positions .position { flex: 1; min-width: 250px; color: var(--text); }
+.final-positions code { background: transparent; padding: 0; font-weight: 600; font-size: var(--fs-sm); }
+.final-positions .position { flex: 1 1 14rem; min-width: 0; color: var(--text); }
 
 .badge {
   display: inline-flex;
   align-items: center;
   padding: 0.15rem 0.55rem;
-  border-radius: 999px;
-  font-size: 0.74rem;
+  border-radius: var(--radius-pill);
+  font-size: var(--fs-xs);
   font-weight: 600;
   text-transform: lowercase;
 }
@@ -411,14 +436,9 @@ header h3 { margin: 0; font-size: 1.35rem; font-weight: 700; }
 .vote-disagree { background: var(--danger-soft); color: var(--danger); }
 .confidence { background: var(--surface-2); color: var(--text-muted); border: 1px solid var(--border); }
 
-.synthesis-pointer {
-  margin-top: 1rem;
-  padding: 0.7rem 0.9rem;
-  background: var(--surface-2);
-  border-left: 3px solid var(--primary);
-  border-radius: 0 8px 8px 0;
-  font-size: 0.9rem;
-  color: var(--text-muted);
+@media (max-width: 600px) {
+  .result-banner { padding: 1rem; }
+  header { gap: 0.75rem; }
+  .status-icon { width: 2rem; height: 2rem; font-size: var(--fs-md); }
 }
-.synthesis-pointer code { background: transparent; padding: 0; font-weight: 600; color: var(--text); }
 </style>

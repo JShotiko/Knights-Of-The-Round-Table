@@ -59,32 +59,32 @@ async function submit() {
 .clarif-input {
   background: var(--surface);
   border: 1px solid var(--primary-soft);
-  border-radius: 10px;
+  border-radius: var(--radius-lg);
   padding: 0.85rem 1.1rem;
   margin: 1rem 0;
   box-shadow: var(--shadow-sm);
 }
 header { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.5rem; }
-header strong { color: var(--primary); font-size: 0.95rem; }
-.meta { color: var(--text-muted); font-size: 0.82rem; }
+header strong { color: var(--primary); font-size: var(--fs-base); }
+.meta { color: var(--text-muted); font-size: var(--fs-sm); }
 textarea {
   width: 100%;
   padding: 0.55rem 0.75rem;
   border: 1px solid var(--border-strong);
-  border-radius: 8px;
+  border-radius: var(--radius);
   background: var(--surface);
   color: var(--text);
   font-family: inherit;
-  font-size: 0.92rem;
+  font-size: var(--fs-sm);
   resize: vertical;
   min-height: 60px;
 }
 textarea:focus { outline: none; border-color: var(--primary); box-shadow: var(--focus-ring); }
 .row { display: flex; align-items: center; gap: 0.65rem; margin-top: 0.45rem; }
 button {
-  font-size: 0.85rem;
+  font-size: var(--fs-sm);
   padding: 0.4rem 0.85rem;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: var(--primary);
   color: var(--primary-on);
   border: none;
@@ -93,6 +93,6 @@ button {
 }
 button:disabled { opacity: 0.5; cursor: not-allowed; }
 button:hover:not(:disabled) { background: var(--primary-hover); }
-.flash { font-size: 0.85rem; color: var(--danger); }
+.flash { font-size: var(--fs-sm); color: var(--danger); }
 .flash.ok { color: var(--success); }
 </style>

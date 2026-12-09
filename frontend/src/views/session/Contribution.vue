@@ -133,8 +133,8 @@ const mismatchLabel = computed(() => {
   display: inline-flex;
   align-items: center;
   padding: 0.2rem 0.6rem;
-  border-radius: 999px;
-  font-size: 0.78rem;
+  border-radius: var(--radius-pill);
+  font-size: var(--fs-xs);
   font-weight: 600;
   letter-spacing: 0.01em;
   text-transform: lowercase;
@@ -154,21 +154,21 @@ const mismatchLabel = computed(() => {
   border: 1px solid var(--warning);
   text-transform: none;
   font-weight: 600;
-  font-size: 0.72rem;
+  font-size: var(--fs-xs);
   cursor: help;
 }
 
 .responding-to {
   margin: 0.5rem 0 0.75rem;
   padding: 0.55rem 0.75rem;
-  border-radius: 8px;
+  border-radius: var(--radius);
   border: 1px solid var(--border);
   background: var(--surface-2);
   display: flex;
   align-items: center;
   gap: 0.5rem;
   flex-wrap: wrap;
-  font-size: 0.9rem;
+  font-size: var(--fs-sm);
 }
 .responding-to.polarity-agree {
   background: var(--success-soft);
@@ -179,7 +179,7 @@ const mismatchLabel = computed(() => {
   border-color: var(--danger);
 }
 .responding-to strong {
-  font-size: 0.78rem;
+  font-size: var(--fs-xs);
   text-transform: uppercase;
   letter-spacing: 0.04em;
 }
@@ -188,10 +188,10 @@ const mismatchLabel = computed(() => {
 .member-chip {
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   padding: 0.15rem 0.65rem;
   font-family: "SF Mono", Monaco, monospace;
-  font-size: 0.78rem;
+  font-size: var(--fs-xs);
   color: var(--text);
   font-weight: 600;
 }
@@ -201,21 +201,21 @@ const mismatchLabel = computed(() => {
   padding: 0.5rem 0.75rem;
   background: var(--surface-2);
   border-left: 3px solid var(--border-strong);
-  border-radius: 0 8px 8px 0;
-  font-size: 0.92rem;
+  border-radius: 0 var(--radius) var(--radius) 0;
+  font-size: var(--fs-sm);
 }
 
 .contrib-position { border-left-color: var(--primary); }
 .contrib-dissent { border-left-color: var(--danger); }
 
-.contrib-citations { margin: 0.5rem 0; font-size: 0.9rem; }
+.contrib-citations { margin: 0.5rem 0; font-size: var(--fs-sm); }
 .contrib-citations ul { margin: 0.3rem 0 0; padding-left: 1.4rem; }
 
 .contrib-text {
   background: var(--surface-2);
   padding: 0.85rem 1rem;
-  border-radius: 8px;
-  font-size: 0.93rem;
+  border-radius: var(--radius);
+  font-size: var(--fs-base);
   line-height: 1.6;
   border: 1px solid var(--border);
 }

@@ -29,6 +29,8 @@ describe('CostFooter', () => {
     const w = mount(CostFooter, {
       props: { perMember: [], totalTokensIn: 0, totalTokensOut: 0, totalCostUsd: 0 },
     })
-    expect(w.html()).toContain('$0.0000')
+    // Free (local) runs read "$0", not "$0.0000".
+    expect(w.html()).toContain('$0')
+    expect(w.html()).not.toContain('$0.0000')
   })
 })

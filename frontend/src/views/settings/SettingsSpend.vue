@@ -1,4 +1,5 @@
 <script setup>
+import { formatUsd } from '../../format'
 import { ref, onMounted, computed } from 'vue'
 import { api } from '../../api'
 import InfoButton from '../../components/InfoButton.vue'
@@ -22,7 +23,7 @@ async function refresh() {
 onMounted(refresh)
 
 function fmt(n) {
-  return `$${(n || 0).toFixed(4)}`
+  return formatUsd(n)
 }
 
 function pct(spent, cap) {
@@ -126,18 +127,18 @@ const monthRows = computed(() =>
 .card {
   background: var(--surface-2);
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   padding: 1.25rem;
 }
 
-.card-label { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted); }
-.card-value { font-size: 1.85rem; font-weight: 700; margin: 0.25rem 0; color: var(--text); }
-.card-cap { font-size: 0.85rem; color: var(--text-muted); }
+.card-label { font-size: var(--fs-sm); text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted); }
+.card-value { font-size: var(--fs-xl); font-weight: 700; margin: 0.25rem 0; color: var(--text); }
+.card-cap { font-size: var(--fs-sm); color: var(--text-muted); }
 
 .bar {
   height: 6px;
   background: var(--surface-3);
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   margin-top: 0.5rem;
   overflow: hidden;
 }
@@ -159,14 +160,14 @@ const monthRows = computed(() =>
 }
 .grid th {
   text-align: left;
-  font-size: 0.75rem;
+  font-size: var(--fs-xs);
   text-transform: uppercase;
   letter-spacing: 0.06em;
   color: var(--text-muted);
   padding: 0.4rem 0.5rem;
   border-bottom: 1px solid var(--border);
 }
-.grid td { padding: 0.45rem 0.5rem; font-size: 0.9rem; border-bottom: 1px solid var(--border); }
+.grid td { padding: 0.45rem 0.5rem; font-size: var(--fs-sm); border-bottom: 1px solid var(--border); }
 .grid tr:last-child td { border-bottom: none; }
 
 .refresh-btn { margin-top: 0.5rem; }
