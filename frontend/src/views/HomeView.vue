@@ -11,6 +11,7 @@ const sessionsStore = useSessionsStore()
 const models = ref([])
 const loading = ref(true)
 const error = ref(null)
+const submitError = ref(null)
 const submitting = ref(false)
 
 const query = ref('')
@@ -99,7 +100,7 @@ function onFilesChange(e) {
 async function onSubmit() {
   if (!canSubmit.value) return
   submitting.value = true
-  error.value = null
+  submitError.value = null
   try {
     const fd = new FormData()
     fd.append('query', query.value)
@@ -128,7 +129,7 @@ async function onSubmit() {
     sessionsStore.refresh()
     router.push(`/sessions/${res.session_id}`)
   } catch (e) {
-    error.value = e.message
+    submitError.value = e.message
     submitting.value = false
   }
 }
@@ -226,56 +227,58 @@ async function onSubmit() {
           </p>
         </details>
 
-        <table class="members-table">
-          <thead>
-            <tr>
-              <th class="col-num">#</th>
-              <th>Model</th>
-              <th>Role</th>
-              <th>Temperature</th>
-              <th class="col-action"></th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="(row, idx) in memberRows" :key="idx">
-              <td class="col-num">m{{ idx + 1 }}</td>
-              <td>
-                <select v-model="row.model">
-                  <option v-for="m in models" :key="m.name" :value="m.name">
-                    {{ m.name }}
-                  </option>
-                </select>
-              </td>
-              <td>
-                <select v-model="row.role">
-                  <option value="default">default</option>
-                  <option value="skeptic">skeptic</option>
-                  <option value="advocate">advocate</option>
-                  <option value="domain-expert">domain expert</option>
-                </select>
-              </td>
-              <td>
-                <input
-                  type="number"
-                  v-model="row.temp"
-                  step="0.1"
-                  min="0"
-                  max="2"
-                  placeholder="1.0"
-                />
-              </td>
-              <td class="col-action">
-                <button
-                  type="button"
-                  class="row-remove"
-                  :disabled="memberRows.length <= 1"
-                  @click="removeMember(idx)"
-                  aria-label="Remove member"
-                >×</button>
-              </td>
-            </tr>
-          </tbody>
-        </table>
+        <div class="members-table-wrap">
+          <table class="members-table">
+            <thead>
+              <tr>
+                <th class="col-num">#</th>
+                <th>Model</th>
+                <th>Role</th>
+                <th>Temperature</th>
+                <th class="col-action"></th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="(row, idx) in memberRows" :key="idx">
+                <td class="col-num">m{{ idx + 1 }}</td>
+                <td>
+                  <select v-model="row.model">
+                    <option v-for="m in models" :key="m.name" :value="m.name">
+                      {{ m.name }}
+                    </option>
+                  </select>
+                </td>
+                <td>
+                  <select v-model="row.role">
+                    <option value="default">default</option>
+                    <option value="skeptic">skeptic</option>
+                    <option value="advocate">advocate</option>
+                    <option value="domain-expert">domain expert</option>
+                  </select>
+                </td>
+                <td>
+                  <input
+                    type="number"
+                    v-model="row.temp"
+                    step="0.1"
+                    min="0"
+                    max="2"
+                    placeholder="1.0"
+                  />
+                </td>
+                <td class="col-action">
+                  <button
+                    type="button"
+                    class="row-remove"
+                    :disabled="memberRows.length <= 1"
+                    @click="removeMember(idx)"
+                    aria-label="Remove member"
+                  >×</button>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
 
         <div class="add-member-row">
           <button type="button" class="add-member-btn" @click="addMember">+ Add member</button>
@@ -428,6 +431,7 @@ async function onSubmit() {
         <span v-if="submitting">Convening...</span>
         <span v-else>Convene the council</span>
       </button>
+      <div v-if="submitError" class="error-banner" role="alert">{{ submitError }}</div>
     </form>
   </section>
 </template>
@@ -441,6 +445,11 @@ async function onSubmit() {
   border-radius: 8px;
   margin: 1rem 0;
 }
+
+/* fieldset defaults to min-width: min-content, which would grow it to the
+   table's width instead of letting the wrapper scroll. */
+fieldset { min-width: 0; }
+.members-table-wrap { overflow-x: auto; }
 
 .members-table {
   width: 100%;

@@ -273,6 +273,29 @@ pre {
   margin: 0.5rem 0;
 }
 
+/* Rendered model Markdown (v-html via renderMarkdown). Global because
+   scoped styles don't reach v-html children. */
+.md { overflow-wrap: anywhere; }
+.md > :first-child { margin-top: 0; }
+.md > :last-child { margin-bottom: 0; }
+.md p, .md ul, .md ol, .md blockquote { margin: 0 0 0.75em; }
+.md ul, .md ol { padding-left: 1.4rem; }
+.md li { margin: 0.2em 0; }
+.md h1, .md h2, .md h3, .md h4 {
+  margin: 1em 0 0.5em;
+  color: var(--text);
+  text-transform: none;
+  letter-spacing: 0;
+}
+.md h1 { font-size: 1.25rem; }
+.md h2 { font-size: 1.15rem; }
+.md h3 { font-size: 1.05rem; }
+.md h4 { font-size: 0.95rem; }
+.md pre code { background: none; padding: 0; font-size: inherit; }
+.md blockquote { padding-left: 0.85rem; border-left: 3px solid var(--border-strong); color: var(--text-muted); }
+.md table { border-collapse: collapse; display: block; overflow-x: auto; margin: 0 0 0.75em; }
+.md th, .md td { border: 1px solid var(--border); padding: 0.3rem 0.6rem; }
+
 .meta { color: var(--text-muted); font-size: 0.85rem; }
 .empty { color: var(--text-faint); font-style: italic; text-align: center; padding: 2rem; }
 

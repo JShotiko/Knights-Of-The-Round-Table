@@ -15,6 +15,8 @@ interface SessionStore {
   onVisionImageStarted: SSEHandler
   onVisionImageFinished: SSEHandler
   onVisionFinished: SSEHandler
+  load: (sid: string) => Promise<unknown>
+  session: { status: string } | null
 }
 
 interface SidebarStore {
@@ -38,14 +40,19 @@ export function useSessionStream(sid: string, store: SessionStore, sidebarStore:
     member_finished: (d, e) => store.onMemberFinished(d, e),
     round_finished: (d) => store.onRoundFinished(d, sid),
     synthesis_token: (d, e) => store.onSynthesisToken(d, e),
+    // Close first: the server ends the stream right after these, and an
+    // error fired during the reload would otherwise schedule a reconnect.
     session_finished: async (d) => {
-      await store.onSessionFinished(d, sid)
+      ref.sse?.close()
       sidebarStore.refresh()
-      ref.sse?.close()
+      await store.onSessionFinished(d, sid)
     },
-    session_failed: (d, e) => {
-      store.onSessionFailed(d, e)
+    session_failed: async (d, e) => {
       ref.sse?.close()
+      sidebarStore.refresh()
+      await store.load(sid)
+      // After load(), which clears store.error, so the failure message sticks.
+      store.onSessionFailed(d, e)
     },
     synthesis_failed: (d, e) => {
       // Surfaces in the UI via `store.synthesisError` (see SessionDetailView).
@@ -59,6 +66,11 @@ export function useSessionStream(sid: string, store: SessionStore, sidebarStore:
     vision_finished: (d, e) => store.onVisionFinished(d, e),
   }
 
-  ref.sse = useSSE(`/api/council/${sid}/stream`, handlers)
+  // On a dropped connection, reload: if the session ended meanwhile we'd
+  // never get its terminal event, so stop reconnecting and show final state.
+  ref.sse = useSSE(`/api/council/${sid}/stream`, handlers, async () => {
+    await store.load(sid)
+    return store.session?.status === 'running'
+  })
   return ref.sse
 }

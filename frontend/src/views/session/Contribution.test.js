@@ -43,4 +43,21 @@ describe('Contribution', () => {
     const w = mount(Contribution, { props: { contribution: { ...base, dissent_reason: '' } } })
     expect(w.html()).not.toContain('Dissent:')
   })
+
+  it('renders free_text as markdown without the duplicated ```json block', () => {
+    const free_text = '```json\n{"position": "Postgres"}\n```\n\n**Bold** reasoning\n\n```python\nx = 1\n```'
+    const w = mount(Contribution, { props: { contribution: { ...base, free_text } } })
+    const text = w.find('.contrib-text')
+    expect(text.html()).toContain('<strong>Bold</strong>')
+    expect(text.text()).not.toContain('"position"')
+    expect(text.text()).toContain('x = 1') // non-JSON code blocks survive
+  })
+
+  it('strips a bare leading JSON object too', () => {
+    const free_text = '{\n  "position": "Postgres",\n  "citations": ["a}b"]\n}\nPlain *prose* after.'
+    const w = mount(Contribution, { props: { contribution: { ...base, free_text } } })
+    const text = w.find('.contrib-text')
+    expect(text.text()).toBe('Plain prose after.')
+    expect(text.html()).toContain('<em>prose</em>')
+  })
 })

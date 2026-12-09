@@ -99,4 +99,36 @@ describe('useSSE', () => {
     vi.advanceTimersByTime(500)
     expect(FakeEventSource.instances.length).toBe(3)
   })
+
+  it('gives up with status error after 10 consecutive failures', () => {
+    let status
+    host(() => { status = useSSE('/x', {}).status; return {} })
+    for (let i = 0; i < 10; i++) {
+      FakeEventSource.instances.at(-1).emitRaw('error')
+      vi.advanceTimersByTime(8000)
+    }
+    expect(FakeEventSource.instances.length).toBe(11)
+    FakeEventSource.instances.at(-1).emitRaw('error')
+    vi.advanceTimersByTime(60000)
+    expect(FakeEventSource.instances.length).toBe(11)
+    expect(status.value).toBe('error')
+  })
+
+  it('stops reconnecting when shouldReconnect resolves false', async () => {
+    let status
+    const check = vi.fn(async () => false)
+    host(() => { status = useSSE('/x', {}, check).status; return {} })
+    FakeEventSource.instances[0].emitRaw('error')
+    await vi.runAllTimersAsync()
+    expect(check).toHaveBeenCalledOnce()
+    expect(FakeEventSource.instances.length).toBe(1)
+    expect(status.value).toBe('closed')
+  })
+
+  it('reconnects when shouldReconnect resolves true', async () => {
+    host(() => useSSE('/x', {}, async () => true))
+    FakeEventSource.instances[0].emitRaw('error')
+    await vi.advanceTimersByTimeAsync(500)
+    expect(FakeEventSource.instances.length).toBe(2)
+  })
 })

@@ -79,11 +79,17 @@ export const useSessionStore = defineStore('session', () => {
     return `${memberId}::${round}`
   }
 
+  // Bumped by every load() and reset(): a response whose seq is stale (user
+  // switched sessions, or a newer reload started) is dropped.
+  let loadSeq = 0
+
   async function load(sessionId: string) {
+    const seq = ++loadSeq
     loading.value = true
     error.value = null
     try {
       const data = await api.getSession(sessionId)
+      if (seq !== loadSeq) return
       session.value = data.session
       firstOpinions.value = data.first_opinions
       rounds.value = data.rounds
@@ -105,9 +111,9 @@ export const useSessionStore = defineStore('session', () => {
         synthesisError.value = data.session.synthesis_error
       }
     } catch (e) {
-      error.value = (e as Error).message
+      if (seq === loadSeq) error.value = (e as Error).message
     } finally {
-      loading.value = false
+      if (seq === loadSeq) loading.value = false
     }
   }
 
@@ -279,6 +285,8 @@ export const useSessionStore = defineStore('session', () => {
   }
 
   function reset() {
+    loadSeq++
+    loading.value = false
     session.value = null
     firstOpinions.value = []
     rounds.value = []

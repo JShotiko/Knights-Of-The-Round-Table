@@ -1,5 +1,5 @@
 <script setup>
-import { ref, onMounted, onBeforeUnmount, computed, watch } from 'vue'
+import { ref, shallowRef, onMounted, onBeforeUnmount, computed, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useSessionStore } from '../stores/session'
 import { useSessionsStore } from '../stores/sessions'
@@ -46,11 +46,13 @@ const nextRoundForClarification = computed(() => {
   return (store.session?.total_rounds || 0) + 1
 })
 
-let sse = null
+const sse = shallowRef(null)
 function attachSSE() {
-  if (sse) return
-  sse = useSessionStream(props.id, store, sidebarStore)
+  if (sse.value) return
+  sse.value = useSessionStream(props.id, store, sidebarStore)
 }
+// useSSE gave up after its retry cap.
+const streamLost = computed(() => sse.value?.status.value === 'error')
 
 onMounted(async () => {
   await store.load(props.id)
@@ -86,7 +88,7 @@ watch(
 )
 
 onBeforeUnmount(() => {
-  sse?.close()
+  sse.value?.close()
   store.reset()
 })
 
@@ -95,7 +97,7 @@ onBeforeUnmount(() => {
 // reset the store explicitly to drop session-A's transient state
 // (synthesisError banner, liveBuffers, etc.) before loading session B.
 watch(() => props.id, async (newId) => {
-  sse?.close(); sse = null
+  sse.value?.close(); sse.value = null
   store.reset()
   await store.load(newId)
   if (store.session?.status === 'running') attachSSE()
@@ -193,6 +195,10 @@ const round0Members = computed(() => {
       :synthesis="store.synthesis"
       :member-id-to-model="store.memberIdToDisplay"
     />
+
+    <div v-if="streamLost" class="error-banner" role="alert">
+      Lost the live connection to this council. Refresh the page to see the latest state.
+    </div>
 
     <div v-if="store.synthesisError" class="error-banner synthesis-error">
       <strong>Synthesis failed:</strong> {{ store.synthesisError }}
@@ -542,7 +548,9 @@ const round0Members = computed(() => {
   flex-wrap: wrap;
 }
 
-.title-row h2 { margin: 0; flex: 1; min-width: 0; }
+/* 18rem basis: on narrow screens the buttons wrap below instead of
+   squeezing the title to one word per line. */
+.title-row h2 { margin: 0; flex: 1 1 18rem; min-width: 0; }
 .actions { display: flex; gap: 0.5rem; align-items: center; }
 
 .stop-btn, .export-btn, .rerun-btn {
