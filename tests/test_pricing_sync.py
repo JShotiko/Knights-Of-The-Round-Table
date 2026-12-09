@@ -90,3 +90,134 @@ def test_unknown_and_unlisted() -> None:
     assert unknown_models(new, _models()) == ["never"]
     assert unlisted_models(new, _models(), NOW) == ["gone"]
     assert unlisted_models(new, _models(), None) == []
+
+
+# ---------------------------------------------------------------- Task 4
+import asyncio
+from datetime import datetime, timedelta, timezone
+from unittest.mock import AsyncMock
+
+import httpx
+
+from knights import pricing_sync
+from knights.pricing_sync import (
+    PriceFetchError, PriceUpdater, PricingStatus, fetch_price_list, load_status, save_status,
+)
+from knights.storage.db import Database
+from knights.storage.settings import PricingConfig, Settings
+from knights.web.deps import AppState
+
+URL = "https://x.test/p.json"
+
+
+def _live(tmp_path, pricing=None, auto_update=True) -> AppState:
+    settings = Settings(
+        models={"gemini-2.5-flash": ModelConfig(name="gemini-2.5-flash", provider="google")},
+        pricing=PricingConfig(auto_update=auto_update, source_url=URL),
+    )
+    return AppState(db=Database(tmp_path / "t.db"), settings=settings, secrets={},
+                    pricing=dict(pricing or {}), data_dir=tmp_path)
+
+
+async def test_fetch_rejects_http_url() -> None:
+    with pytest.raises(PriceFetchError):
+        await fetch_price_list("http://x.test/p.json")
+
+
+async def test_fetch_rejects_oversized_body(monkeypatch) -> None:
+    monkeypatch.setattr(pricing_sync, "MAX_LIST_BYTES", 10)
+    t = httpx.MockTransport(lambda r: httpx.Response(200, content=b'{"a": "0123456789"}'))
+    with pytest.raises(PriceFetchError):
+        await fetch_price_list(URL, transport=t)
+
+
+@pytest.mark.parametrize("resp", [
+    httpx.Response(500), httpx.Response(200, content=b"not json"), httpx.Response(200, content=b"[1,2]"),
+])
+async def test_fetch_errors_become_price_fetch_error(resp) -> None:
+    t = httpx.MockTransport(lambda r: resp)
+    with pytest.raises(PriceFetchError):
+        await fetch_price_list(URL, transport=t)
+
+
+async def test_fetch_returns_the_list() -> None:
+    t = httpx.MockTransport(lambda r: httpx.Response(200, json=LIST | {"nan-model": {}}))
+    data = await fetch_price_list(URL, transport=t)
+    assert data["claude-x"]["input_cost_per_token"] == 5e-6
+
+
+def test_corrupt_status_file_loads_as_default(tmp_path) -> None:
+    (tmp_path / "pricing_status.json").write_text("{not json")
+    assert load_status(tmp_path / "pricing_status.json") == PricingStatus()
+
+
+async def test_refresh_success_updates_pricing_and_status(tmp_path) -> None:
+    live = _live(tmp_path)
+    changed = await PriceUpdater(fetch=AsyncMock(return_value=LIST)).refresh(live)
+    assert changed == ["gemini-2.5-flash"]
+    assert live.pricing["gemini-2.5-flash"].input_per_mtok == pytest.approx(0.3)
+    status = load_status(tmp_path / "pricing_status.json")
+    assert status.last_error is None
+    assert status.last_success_at == live.pricing["gemini-2.5-flash"].updated_at
+
+
+async def test_refresh_failure_keeps_prices_and_records_error(tmp_path) -> None:
+    live = _live(tmp_path, {"gemini-2.5-flash": ModelPrice(0.3, 2.5)})
+    await PriceUpdater(fetch=AsyncMock(side_effect=PriceFetchError("offline"))).refresh(live)
+    assert live.pricing["gemini-2.5-flash"] == ModelPrice(0.3, 2.5)
+    assert "offline" in load_status(tmp_path / "pricing_status.json").last_error
+
+
+async def test_manual_edit_during_fetch_survives(tmp_path) -> None:
+    live = _live(tmp_path)
+
+    async def fetch(url):
+        live.pricing = {**live.pricing, "gemini-2.5-flash": ModelPrice(9.0, 9.0, "manual", None)}
+        return LIST
+
+    await PriceUpdater(fetch=fetch).refresh(live)
+    assert live.pricing["gemini-2.5-flash"] == ModelPrice(9.0, 9.0, "manual", None)
+
+
+async def test_concurrent_refreshes_are_serialized(tmp_path) -> None:
+    live = _live(tmp_path)
+    active = peak = 0
+
+    async def fetch(url):
+        nonlocal active, peak
+        active += 1
+        peak = max(peak, active)
+        await asyncio.sleep(0.01)
+        active -= 1
+        return LIST
+
+    updater = PriceUpdater(fetch=fetch)
+    await asyncio.gather(updater.refresh(live), updater.refresh(live))
+    assert peak == 1
+    assert live.pricing["gemini-2.5-flash"].input_per_mtok == pytest.approx(0.3)
+
+
+def test_is_due(tmp_path) -> None:
+    u = PriceUpdater(fetch=AsyncMock())
+    now = datetime(2026, 12, 9, 12, tzinfo=timezone.utc)
+    status_path = tmp_path / "pricing_status.json"
+    priced = {"gemini-2.5-flash": ModelPrice(0.3, 2.5, "litellm", now.isoformat())}
+
+    assert u.is_due(_live(tmp_path, priced), now)                    # never fetched
+    save_status(status_path, PricingStatus(last_success_at=(now - timedelta(hours=1)).isoformat()))
+    assert not u.is_due(_live(tmp_path, priced), now)                # recent, nothing unknown
+    assert u.is_due(_live(tmp_path, {}), now)                        # a model has no price
+    assert not u.is_due(_live(tmp_path, priced, auto_update=False), now)  # switched off
+    save_status(status_path, PricingStatus(last_success_at=(now - timedelta(hours=25)).isoformat()))
+    assert u.is_due(_live(tmp_path, priced), now)                    # older than 24 h
+
+
+async def test_run_forever_refreshes_at_startup_when_due(tmp_path, monkeypatch) -> None:
+    async def stop(_seconds):
+        raise asyncio.CancelledError
+    monkeypatch.setattr(pricing_sync.asyncio, "sleep", stop)
+    live = _live(tmp_path)
+    fetch = AsyncMock(return_value=LIST)
+    with pytest.raises(asyncio.CancelledError):
+        await PriceUpdater(fetch=fetch).run_forever(live)
+    fetch.assert_awaited_once_with(URL)
