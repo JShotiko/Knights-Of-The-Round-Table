@@ -74,12 +74,26 @@ onMounted(async () => {
 })
 
 const memberCount = computed(() => memberRows.value.length)
+const modelByName = computed(() => Object.fromEntries(models.value.map(m => [m.name, m])))
+// A member whose provider has no API key fails every call, so block on it.
+const keylessModels = computed(() => [
+  ...new Set(memberRows.value.map(r => r.model).filter(n => modelByName.value[n]?.has_key === false)),
+])
 const canSubmit = computed(() =>
   !submitting.value
   && query.value.trim().length > 0
   && memberCount.value >= 1
+  && keylessModels.value.length === 0
   && overrideError.value === null
 )
+// Shown under the disabled Convene button so it never looks broken.
+const blockedReason = computed(() => {
+  if (models.value.length === 0) return 'Enable at least one model in Settings → Models.'
+  if (keylessModels.value.length) return 'Add the missing API key, or pick another model.'
+  if (!query.value.trim()) return 'Type a question to convene the council.'
+  if (overrideError.value) return 'Fix the advanced setting marked above.'
+  return null
+})
 
 function addMember() {
   if (models.value.length === 0) return
@@ -143,6 +157,10 @@ async function onSubmit() {
     <div v-else-if="error" class="error-banner">{{ error }}</div>
 
     <form v-else @submit.prevent="onSubmit">
+      <div v-if="models.length === 0" class="setup-banner" role="status">
+        No models are enabled yet. Turn one on in
+        <router-link to="/settings/models">Settings → Models</router-link>.
+      </div>
       <label>
         Your question
         <InfoButton>
@@ -247,6 +265,7 @@ async function onSubmit() {
                       {{ m.name }}
                     </option>
                   </select>
+                  <span v-if="modelByName[row.model]?.has_key === false" class="no-key">No API key</span>
                 </td>
                 <td>
                   <select v-model="row.role" :aria-label="`Role for member m${idx + 1}`">
@@ -279,6 +298,11 @@ async function onSubmit() {
               </tr>
             </tbody>
           </table>
+        </div>
+
+        <div v-if="keylessModels.length" class="setup-banner" role="status">
+          No API key for <strong>{{ keylessModels.join(', ') }}</strong>. Add it in
+          <router-link to="/settings/keys">Settings → API keys</router-link>, or pick another model.
         </div>
 
         <div class="add-member-row">
@@ -430,16 +454,42 @@ async function onSubmit() {
         <p v-if="overrideError" class="override-error">⚠ {{ overrideError }}</p>
       </details>
 
-      <button type="submit" class="convene" :disabled="!canSubmit">
+      <button
+        type="submit"
+        class="convene"
+        :disabled="!canSubmit"
+        :aria-describedby="!submitting && blockedReason ? 'convene-hint' : undefined"
+      >
         <span v-if="submitting">Convening…</span>
         <span v-else>Convene the council</span>
       </button>
+      <p v-if="!submitting && blockedReason" id="convene-hint" class="convene-hint">{{ blockedReason }}</p>
       <div v-if="submitError" class="error-banner" role="alert">{{ submitError }}</div>
     </form>
   </section>
 </template>
 
 <style scoped>
+.setup-banner {
+  padding: 0.75rem 1rem;
+  background: var(--warning-soft);
+  color: var(--text);
+  border: 1px solid var(--warning);
+  border-radius: var(--radius);
+  margin: 1rem 0;
+}
+.no-key {
+  display: block;
+  margin-top: 0.25rem;
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: var(--danger);
+}
+.convene-hint {
+  margin: 0.5rem 0 0;
+  font-size: var(--fs-sm);
+  color: var(--text-muted);
+}
 .error-banner {
   padding: 0.75rem 1rem;
   background: var(--danger-soft);

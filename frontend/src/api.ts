@@ -139,6 +139,7 @@ export interface ModelRow {
   enabled: boolean
   default_in_council: boolean
   supports_vision: boolean
+  has_key?: boolean  // only on /models: false when the provider's API key is missing
 }
 
 export interface CouncilSettings {
