@@ -4,7 +4,7 @@ import { computed } from 'vue'
 const props = defineProps({
   // Live state — populated while the pre-pass is running.
   running: { type: Boolean, default: false },
-  visionModel: { type: String, default: null },
+  visionModel: { type: [String, null], default: null },
   imageSources: { type: Array, default: () => [] },        // string[]
   finishedSources: { type: Set, default: () => new Set() },
   liveSummaries: { type: Object, default: () => ({}) },    // { source: summary }

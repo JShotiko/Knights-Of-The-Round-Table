@@ -1,24 +1,26 @@
-<script setup>
+<script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
-import { api } from '../api'
+import { api, type ModelRow } from '../api'
 import { useSessionsStore } from '../stores/sessions'
 import InfoButton from '../components/InfoButton.vue'
+
+interface MemberRow { model: string; role: string; temp: string | number }
 
 const router = useRouter()
 const sessionsStore = useSessionsStore()
 
-const models = ref([])
+const models = ref<ModelRow[]>([])
 const loading = ref(true)
-const error = ref(null)
-const submitError = ref(null)
+const error = ref<string | null>(null)
+const submitError = ref<string | null>(null)
 const submitting = ref(false)
 
 const query = ref('')
-const memberRows = ref([])      // [{ model, role, temp }, ...]
+const memberRows = ref<MemberRow[]>([])
 const devilsAdvocate = ref(false)
 const normalizeMode = ref('normalize')
-const files = ref([])
+const files = ref<File[]>([])
 
 // Per-session overrides (Settings → Council values are the defaults).
 // Empty string = use the global default. All optional.
@@ -39,7 +41,7 @@ const visionCapableModels = computed(
 
 // `<input type="number">` makes v-model store a Number (or '' when empty), so we
 // can't call .trim() directly. Coerce to string first.
-const ovStr = (v) => String(v ?? '').trim()
+const ovStr = (v: unknown) => String(v ?? '').trim()
 
 const overrideError = computed(() => {
   const mr = ovStr(overrides.value.max_rounds)
@@ -67,7 +69,7 @@ onMounted(async () => {
     const seed = defaults.length > 0 ? defaults : data.models.slice(0, 1)
     memberRows.value = seed.map(m => ({ model: m.name, role: 'default', temp: '' }))
   } catch (e) {
-    error.value = e.message
+    error.value = (e as Error).message
   } finally {
     loading.value = false
   }
@@ -103,12 +105,12 @@ function addMember() {
   memberRows.value.push({ model: fresh.name, role: 'default', temp: '' })
 }
 
-function removeMember(index) {
+function removeMember(index: number) {
   memberRows.value.splice(index, 1)
 }
 
-function onFilesChange(e) {
-  files.value = Array.from(e.target.files || [])
+function onFilesChange(e: Event) {
+  files.value = Array.from((e.target as HTMLInputElement).files || [])
 }
 
 async function onSubmit() {
@@ -143,7 +145,7 @@ async function onSubmit() {
     sessionsStore.refresh()
     router.push(`/sessions/${res.session_id}`)
   } catch (e) {
-    submitError.value = e.message
+    submitError.value = (e as Error).message
     submitting.value = false
   }
 }

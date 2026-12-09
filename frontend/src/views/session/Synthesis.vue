@@ -3,7 +3,7 @@ import { renderMarkdown } from '../../markdown'
 import { formatUsd } from '../../format'
 
 defineProps({
-  synthesis: { type: Object, default: null },
+  synthesis: { type: [Object, null], default: null },
   liveStream: { type: String, default: '' },
   stopReason: { type: String, default: '' },
 })

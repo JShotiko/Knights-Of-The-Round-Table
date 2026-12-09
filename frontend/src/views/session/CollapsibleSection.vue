@@ -8,7 +8,7 @@ const props = defineProps({
   badge: { type: String, default: '' },
   // External force — if set, sync the local open state to it. Used by the
   // "Expand all / Collapse all" toggle in SessionDetailView.
-  forceOpen: { type: Boolean, default: null },
+  forceOpen: { type: [Boolean, null], default: null },
   defaultOpen: { type: Boolean, default: true },
 })
 

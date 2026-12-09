@@ -1,11 +1,12 @@
-<script setup>
-import { computed } from 'vue'
+<script setup lang="ts">
+import { computed, type PropType } from 'vue'
+import type { Round, SessionDetailSession, Synthesis } from '../../api'
 
 const props = defineProps({
-  session: { type: Object, required: true },
-  rounds: { type: Array, default: () => [] },
-  synthesis: { type: Object, default: null },
-  memberIdToModel: { type: Object, default: () => ({}) },
+  session: { type: Object as PropType<SessionDetailSession>, required: true },
+  rounds: { type: Array as PropType<Round[]>, default: () => [] },
+  synthesis: { type: Object as PropType<Synthesis | null>, default: null },
+  memberIdToModel: { type: Object as PropType<Record<string, string>>, default: () => ({}) },
 })
 
 const TERMINAL_STATES = new Set(['consensus', 'stagnated', 'capped', 'cancelled', 'failed'])
