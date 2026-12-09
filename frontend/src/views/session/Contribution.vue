@@ -64,7 +64,7 @@ function voteTooltip(vote) {
 //   vote=disagree  + in_majority=true  → "voted disagree but in majority"
 const mismatchLabel = computed(() => {
   const c = props.contribution
-  if (c.in_majority === undefined) return null
+  if (c.in_majority == null) return null
   if (c.vote === 'agree' && !c.in_majority) {
     return {
       text: 'voted agree, but in minority',

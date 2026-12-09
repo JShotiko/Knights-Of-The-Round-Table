@@ -175,6 +175,8 @@ def build_debate_user_message(
         "Then your reasoning.\n"
         "\n"
         "Rules:\n"
+        '- agree_with_consensus: true only if your position is the same answer most '
+        "members hold in the standings above; false if you hold a different answer.\n"
         '- pros: 2-4 short, concrete reasons your choice is right (not vague platitudes).\n'
         '- cons: 1-3 honest acknowledgements — drawbacks of your choice OR strengths of '
         "alternatives that you considered but rejected. NEVER leave this empty unless your "
