@@ -85,6 +85,17 @@ def test_second_run_moves_confirmation_date_without_reporting_a_change() -> None
     assert unlisted_models(second, _models(), later) == ["gone"]
 
 
+def test_zero_placeholder_rows_count_as_unknown() -> None:
+    models = {n: ModelConfig(name=n, provider="anthropic") for n in ("placeholder", "chosen-free", "legacy")}
+    pricing = {
+        "placeholder": ModelPrice(0.0, 0.0, "litellm", None),   # old UI wrote 0/0 for unpriced rows
+        "chosen-free": ModelPrice(0.0, 0.0, "manual", None),    # the user typed $0 on purpose
+        "legacy": ModelPrice(3.0, 15.0, "litellm", None),       # a real old price
+    }
+    assert unknown_models(pricing, models) == ["placeholder"]
+    assert unlisted_models(pricing, models, NOW) == ["legacy"]
+
+
 def test_unknown_and_unlisted() -> None:
     new, _ = merge_prices(_current(), _models(), LIST, NOW)
     assert unknown_models(new, _models()) == ["never"]

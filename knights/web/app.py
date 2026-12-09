@@ -19,7 +19,7 @@ from knights.storage.settings import Settings
 from knights.storage.pricing import ModelPrice
 from knights.pricing_sync import (
     LOCAL_PROVIDERS, STATUS_FILE, PriceFetcher, PriceUpdater, fetch_price_list, load_status,
-    unknown_models, unlisted_models, utc_now,
+    is_placeholder, unknown_models, unlisted_models, utc_now,
 )
 from knights.web import runner
 from knights.web.deps import AppState
@@ -625,6 +625,8 @@ def build_app(
             p = live.pricing.get(name)
             if p is None and cfg.provider in LOCAL_PROVIDERS:
                 p = ModelPrice(0.0, 0.0, "local", None)  # free before any fetch records it
+            elif p is not None and is_placeholder(p):
+                p = None  # an old $0/$0 filler is not a price
             pricing_rows.append({
                 "name": name,
                 "input_per_mtok": p.input_per_mtok if p else 0.0,
@@ -859,7 +861,8 @@ def build_app(
             new_pricing[name] = ModelPrice(i_in, i_out, "manual", now)
         for name in reset:
             if name in new_pricing:
-                new_pricing[name] = replace(new_pricing[name], source="litellm")
+                # The list never confirmed the typed price: no confirmation date.
+                new_pricing[name] = replace(new_pricing[name], source="litellm", updated_at=None)
         live.replace_pricing(new_pricing, persist=True)
         if reset:
             schedule_price_refresh(live)
