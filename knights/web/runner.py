@@ -45,14 +45,21 @@ def build_provider(
 
 @dataclass
 class RunBus:
-    """Per-session pub/sub for SSE events. Producer pushes events and calls
-    close() when done; consumer drains until it sees the sentinel.
+    """Per-session pub/sub for SSE events. The producer publishes events and
+    calls close() when done; every SSE viewer drains its own queue, so two tabs
+    both see every event.
+
+    A viewer that joins mid-run first gets `recent`: the latest round_finished
+    event and everything after it (the in-flight round's tokens). Older rounds
+    come from the page's REST load, so replaying them would double-apply.
 
     Also carries the live-cancellation channel: the /stop handler sets
     cancel_event AND cancels any tasks in inflight_tasks, which propagates
     CancelledError into the provider's httpx call and through the orchestrator.
     """
-    queue: asyncio.Queue[dict | None] = field(default_factory=asyncio.Queue)
+    subscribers: set[asyncio.Queue[dict | None]] = field(default_factory=set)
+    recent: list[dict] = field(default_factory=list)
+    closed: bool = False
     cancel_event: asyncio.Event = field(default_factory=asyncio.Event)
     inflight_tasks: set[asyncio.Task] = field(default_factory=set)
     # The round currently being worked on by the runner. None during round 0
@@ -72,19 +79,36 @@ class RunBus:
         except RuntimeError:
             self.loop = None  # constructed outside a loop (tests, etc.)
 
+    def publish(self, event: dict) -> None:
+        """Send an event to every viewer. Sync, so token callbacks can call it."""
+        if event.get("event") == "round_finished":
+            self.recent = []
+        self.recent.append(event)
+        for q in self.subscribers:
+            q.put_nowait(event)  # unbounded queues: never blocks
+
     async def push(self, event: dict) -> None:
-        await self.queue.put(event)
+        self.publish(event)
 
     def close(self) -> None:
-        # put_nowait is safe: queue is unbounded.
-        self.queue.put_nowait(None)
+        self.closed = True
+        for q in self.subscribers:
+            q.put_nowait(None)
 
     async def drain(self) -> AsyncIterator[dict]:
-        while True:
-            evt = await self.queue.get()
-            if evt is None:
-                return
-            yield evt
+        # No await between copying `recent` and subscribing, so no event can
+        # slip in between the replay and the live stream.
+        q: asyncio.Queue[dict | None] = asyncio.Queue()
+        for evt in self.recent:
+            q.put_nowait(evt)
+        if self.closed:
+            q.put_nowait(None)
+        self.subscribers.add(q)
+        try:
+            while (evt := await q.get()) is not None:
+                yield evt
+        finally:
+            self.subscribers.discard(q)
 
     def _do_cancel(self) -> None:
         self.cancel_event.set()
@@ -233,13 +257,13 @@ async def run_session(
                 )
 
                 def _on_image_started(source: str) -> None:
-                    bus.queue.put_nowait({
+                    bus.publish({
                         "event": "vision_image_started",
                         "data": {"source": source},
                     })
 
                 def _on_image_finished(source: str, summary: str) -> None:
-                    bus.queue.put_nowait({
+                    bus.publish({
                         "event": "vision_image_finished",
                         "data": {"source": source, "summary": summary},
                     })
@@ -271,7 +295,7 @@ async def run_session(
 
         # ----- Round 0: first opinions (legacy path, unchanged) -----
         def first_opinion_on_token(mid: str, text: str) -> None:
-            bus.queue.put_nowait(
+            bus.publish(
                 {"event": "token", "data": {"member_id": mid, "round": 0, "text": text}}
             )
 
@@ -414,7 +438,7 @@ async def run_session(
         member_ids = list(member_map.keys())
 
         def debate_on_token(mid: str, round_index: int, text: str) -> None:
-            bus.queue.put_nowait(
+            bus.publish(
                 {"event": "token", "data": {"member_id": mid, "round": round_index, "text": text}}
             )
 
@@ -640,7 +664,7 @@ async def run_session(
                 chair_provider = build_provider(chair_model, secrets, pricing, settings)
 
             def syn_on_token(text: str) -> None:
-                bus.queue.put_nowait(
+                bus.publish(
                     {"event": "synthesis_token", "data": {"text": text}}
                 )
 
