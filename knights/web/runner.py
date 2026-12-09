@@ -521,9 +521,14 @@ async def run_session(
                 # forever, but a majority of the council must still be alive.
                 voters = {mid: c for mid, c in non_da_contribs_dict.items() if c.position}
                 current_positions = {mid: c.position for mid, c in voters.items()}
+                from knights.web.app import _compute_round_majority
+                # Votes alone aren't consensus: "Rust", "Go", "Rust" all voting
+                # agree is still a split. Require one answer across the voters.
+                voter_answers = _compute_round_majority(list(voters.values()))
                 all_agree = (
                     len(voters) * 2 > len(non_da_contribs_dict)
                     and all(c.agree_with_consensus for c in voters.values())
+                    and voter_answers["distinct"] <= 1
                 )
 
                 stop_check = "continue"
@@ -557,7 +562,6 @@ async def run_session(
                 # relying on a refetch for the long form.
                 # Compute objective majority for this round so the SPA can
                 # surface vote ↔ majority mismatches in real time.
-                from knights.web.app import _compute_round_majority
                 maj = _compute_round_majority(round_contribs)
                 await bus.push({
                     "event": "round_finished",
@@ -585,7 +589,7 @@ async def run_session(
                                 "tokens_in": c.tokens_in,
                                 "tokens_out": c.tokens_out,
                                 "cost_usd": c.cost_usd,
-                                "in_majority": maj["member_in_majority"].get(c.member_id, False),
+                                "in_majority": maj["member_in_majority"].get(c.member_id),
                             }
                             for c in sorted(round_contribs, key=lambda c: c.label_this_round)
                         ],

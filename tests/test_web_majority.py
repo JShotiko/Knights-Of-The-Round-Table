@@ -36,9 +36,10 @@ def test_no_majority_when_tied() -> None:
     # Plurality is 1/2 — strict majority requires > half, so not clear.
     assert out["count"] == 1
     assert out["clear"] is False
-    # The "winner" is whichever entry came first; we don't assert which —
-    # only that the clear flag is False.
-    assert out["member_in_majority"][next(iter(out["member_in_majority"]))] is True
+    # No clear majority: membership is unknown for everyone, so the SPA
+    # shows no "in majority" badge on a 1-of-2 plurality.
+    assert out["member_in_majority"] == {"m1": None, "m2": None}
+    assert out["distinct"] == 2
 
 
 def test_all_same_position() -> None:
@@ -66,8 +67,8 @@ def test_handles_position_prefix_and_stopwords() -> None:
 
 
 def test_empty_positions_excluded() -> None:
-    """Stub contributions (member errored, no position) don't get counted
-    but are still recorded as not-in-majority."""
+    """Stub contributions (member errored, no position) don't get counted,
+    and their majority membership is unknown (None)."""
     out = _compute_round_majority([
         _c("m1", "Rust"),
         _c("m2", "Rust"),
@@ -76,7 +77,18 @@ def test_empty_positions_excluded() -> None:
     assert out["count"] == 2
     assert out["total"] == 3
     assert out["clear"] is True  # 2 > 3/2
-    assert out["member_in_majority"]["m3"] is False
+    assert out["member_in_majority"]["m3"] is None
+    assert out["distinct"] == 1
+
+
+def test_three_way_split_has_no_majority_members() -> None:
+    """1-of-3 plurality must not mark anyone as "in majority"."""
+    out = _compute_round_majority([
+        _c("m1", "Rust"), _c("m2", "Go"), _c("m3", "Python"),
+    ])
+    assert out["clear"] is False
+    assert set(out["member_in_majority"].values()) == {None}
+    assert out["distinct"] == 3
 
 
 def test_all_empty_positions() -> None:

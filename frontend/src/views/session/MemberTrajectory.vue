@@ -47,7 +47,7 @@ function cellFor(mid, round) {
   // as agreeing) and disagree-but-majority (member was actually with the
   // majority but voted against the perceived consensus).
   let mismatch = null
-  if (c.in_majority !== undefined) {
+  if (c.in_majority != null) {
     if (c.vote === 'agree' && !c.in_majority) {
       mismatch = 'agree-but-minority'
     } else if (c.vote === 'disagree' && c.in_majority) {

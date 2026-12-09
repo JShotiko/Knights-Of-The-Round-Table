@@ -98,6 +98,34 @@ def test_consensus_path_round_1(tmp_path: Path, monkeypatch) -> None:
     assert db.get_synthesis(sid) is None
 
 
+def test_agree_votes_on_different_answers_are_not_consensus(tmp_path: Path, monkeypatch) -> None:
+    """Both vote agree but hold different answers -> keep debating."""
+    alpha_scripts = [
+        "Round 0: Rust",
+        _good_block("Rust", True, 8),
+        _good_block("Rust", True, 9),
+    ]
+    beta_scripts = [
+        "Round 0: Go",
+        _good_block("Go", True, 8),
+        _good_block("Rust", True, 9),
+    ]
+    app, db = _make_app(tmp_path, monkeypatch, alpha_scripts, beta_scripts)
+    with TestClient(app) as client:
+        r = client.post("/api/v1/council/run",
+            data={"query": "Best language?", "member": ["alpha", "beta"]},
+            follow_redirects=False)
+        sid = r.json()["session_id"]
+        events = _consume_until_finished(client, sid)
+
+    debate_rounds = [e["data"] for e in events
+                     if e["event"] == "round_finished" and e["data"]["round"] >= 1]
+    assert [r["stop_check"] for r in debate_rounds] == ["continue", "consensus"]
+    s = db.get_session(sid)
+    assert s.status == "consensus"
+    assert s.total_rounds == 2
+
+
 def test_capped_path_with_synthesis(tmp_path: Path, monkeypatch) -> None:
     """Members never agree AND positions keep evolving (no stagnation);
     cap=2 forces synthesis."""

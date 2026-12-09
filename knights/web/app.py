@@ -78,8 +78,10 @@ def _compute_round_majority(contributions: list) -> dict:
     majority noun + count + clear-majority flag + per-member membership.
 
     Empty/missing position strings (e.g. stub contributions for members that
-    errored) are dropped from the count but still represented in
-    `member_in_majority` as False."""
+    errored) are dropped from the count. `member_in_majority` is None when
+    membership is unknown (no clear majority, or no answer noun found), so
+    the SPA shows no vote-vs-majority badge on a guess. `distinct` counts the
+    different answer nouns, for the runner's consensus check."""
     nouns: dict[str, str | None] = {
         c.member_id: _first_answer_noun(c.position) for c in contributions
     }
@@ -93,8 +95,9 @@ def _compute_round_majority(contributions: list) -> dict:
             "count": 0,
             "total": len(contributions),
             "clear": False,
-            "member_in_majority": {mid: False for mid in nouns},
+            "member_in_majority": {mid: None for mid in nouns},
             "display": None,
+            "distinct": 0,
         }
     best_noun = max(counts, key=lambda k: counts[k])
     best_count = counts[best_noun]
@@ -115,9 +118,11 @@ def _compute_round_majority(contributions: list) -> dict:
         "total": total,
         "clear": clear,
         "member_in_majority": {
-            mid: (nouns.get(mid) == best_noun) for mid in nouns
+            mid: (noun == best_noun) if clear and noun else None
+            for mid, noun in nouns.items()
         },
         "display": display,
+        "distinct": len(counts),
     }
 MAX_FILE_BYTES = 100 * 1024 * 1024
 MAX_SESSION_BYTES = 400 * 1024 * 1024
@@ -874,7 +879,7 @@ def build_app(
                         "tokens_in": c.tokens_in,
                         "tokens_out": c.tokens_out,
                         "cost_usd": c.cost_usd,
-                        "in_majority": maj["member_in_majority"].get(c.member_id, False),
+                        "in_majority": maj["member_in_majority"].get(c.member_id),
                     }
                     for c in contribs
                 ],

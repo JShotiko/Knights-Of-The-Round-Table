@@ -60,7 +60,7 @@ export interface Contribution {
   tokens_in: number
   tokens_out: number
   cost_usd: number
-  in_majority: boolean
+  in_majority: boolean | null  // null: unknown (no clear majority)
 }
 
 export interface Round {
