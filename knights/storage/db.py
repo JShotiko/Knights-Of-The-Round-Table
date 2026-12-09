@@ -822,84 +822,53 @@ class Database:
             cur = conn.execute("DELETE FROM sessions WHERE id=?", (session_id,))
             return cur.rowcount > 0
 
-    def spend_since(self, since_iso: str) -> float:
-        """Sum of cost_usd across first_opinions + round_contributions +
-        synthesis + auxiliary_calls for sessions created at-or-after `since_iso`.
+    # Every table that records a billed call, as (model, cost, session) rows.
+    # Spend queries read these rows, not sessions.total_cost_usd, so in-flight
+    # and crashed sessions still count toward the caps.
+    _COST_ROWS = """
+        SELECT real_model AS model, cost_usd, session_id FROM first_opinions
+        UNION ALL SELECT real_model, cost_usd, session_id FROM round_contributions
+        UNION ALL SELECT chair_model, cost_usd, session_id FROM synthesis
+        UNION ALL SELECT real_model, cost_usd, session_id FROM auxiliary_calls
+        UNION ALL SELECT real_model, cost_usd, session_id FROM vision_summaries
+    """
 
-        We sum from per-row tables (not session.total_cost_usd) so:
-          - in-flight sessions count their accumulated spend toward the cap
-          - crashed sessions where set_session_status never ran still count
-          - the answer is consistent with the per-model breakdown
-        auxiliary_calls captures out-of-band chair calls (memory-suggest)
-        whose cost would otherwise be invisible to the budget cap.
-        """
+    def spend_since(self, since_iso: str) -> float:
+        """Total spend across all billed calls for sessions created at-or-after
+        `since_iso` (first opinions, rounds, synthesis, memory-suggest and
+        image descriptions)."""
         with self._conn() as conn:
             row = conn.execute(
-                """
-                SELECT COALESCE((
-                    SELECT SUM(cost_usd) FROM first_opinions
-                    WHERE session_id IN (SELECT id FROM sessions WHERE created_at >= ?)
-                ), 0) + COALESCE((
-                    SELECT SUM(cost_usd) FROM round_contributions
-                    WHERE session_id IN (SELECT id FROM sessions WHERE created_at >= ?)
-                ), 0) + COALESCE((
-                    SELECT SUM(cost_usd) FROM synthesis
-                    WHERE session_id IN (SELECT id FROM sessions WHERE created_at >= ?)
-                ), 0) + COALESCE((
-                    SELECT SUM(cost_usd) FROM auxiliary_calls
-                    WHERE session_id IN (SELECT id FROM sessions WHERE created_at >= ?)
-                ), 0) AS total
-                """,
-                (since_iso, since_iso, since_iso, since_iso),
+                f"""SELECT COALESCE(SUM(cost_usd), 0) AS total FROM ({self._COST_ROWS})
+                    WHERE session_id IN (SELECT id FROM sessions WHERE created_at >= ?)""",
+                (since_iso,),
             ).fetchone()
         return float(row["total"] or 0.0)
 
     def spend_per_model_since(self, since_iso: str) -> dict[str, float]:
-        """Per-model spend (by real_model) since `since_iso`. Sums first_opinions,
-        round_contributions, and synthesis (chair) costs.
-
-        Rows from before the real_model column existed (or sessions where the
-        runner didn't populate it) are bucketed under '<unknown>'.
-        """
+        """Per-model spend since `since_iso`. Rows without a model name (from
+        before the real_model column existed) are bucketed under '<unknown>'."""
         out: dict[str, float] = {}
-        def _add(model: str, amount: float) -> None:
-            key = model or "<unknown>"
-            out[key] = out.get(key, 0.0) + amount
-
         with self._conn() as conn:
             for row in conn.execute(
-                """SELECT real_model AS model, SUM(cost_usd) AS total
-                   FROM first_opinions
-                   WHERE session_id IN (SELECT id FROM sessions WHERE created_at >= ?)
-                   GROUP BY real_model""",
+                f"""SELECT model, SUM(cost_usd) AS total FROM ({self._COST_ROWS})
+                    WHERE session_id IN (SELECT id FROM sessions WHERE created_at >= ?)
+                    GROUP BY model""",
                 (since_iso,),
             ).fetchall():
-                _add(row["model"], float(row["total"] or 0.0))
-            for row in conn.execute(
-                """SELECT real_model AS model, SUM(cost_usd) AS total
-                   FROM round_contributions
-                   WHERE session_id IN (SELECT id FROM sessions WHERE created_at >= ?)
-                   GROUP BY real_model""",
-                (since_iso,),
-            ).fetchall():
-                _add(row["model"], float(row["total"] or 0.0))
-            for row in conn.execute(
-                """SELECT chair_model AS model, SUM(cost_usd) AS total
-                   FROM synthesis
-                   WHERE session_id IN (SELECT id FROM sessions WHERE created_at >= ?)
-                   GROUP BY chair_model""",
-                (since_iso,),
-            ).fetchall():
-                _add(row["model"], float(row["total"] or 0.0))
-            for row in conn.execute(
-                """SELECT real_model AS model, SUM(cost_usd) AS total
-                   FROM auxiliary_calls
-                   WHERE session_id IN (SELECT id FROM sessions WHERE created_at >= ?)
-                   GROUP BY real_model""",
-                (since_iso,),
-            ).fetchall():
-                _add(row["model"], float(row["total"] or 0.0))
+                key = row["model"] or "<unknown>"
+                out[key] = out.get(key, 0.0) + float(row["total"] or 0.0)
         return out
+
+    def session_spend(self, session_id: str) -> float:
+        """Total billed cost of one session, from its per-call rows."""
+        with self._conn() as conn:
+            row = conn.execute(
+                f"""SELECT COALESCE(SUM(cost_usd), 0) AS total FROM ({self._COST_ROWS})
+                    WHERE session_id = ?""",
+                (session_id,),
+            ).fetchone()
+        return float(row["total"] or 0.0)
 
     def save_auxiliary_call(
         self,

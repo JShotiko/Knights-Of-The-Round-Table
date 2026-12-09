@@ -292,3 +292,21 @@ def test_council_save_rejects_negative_budgets(tmp_path: Path) -> None:
         },
     )
     assert r.status_code == 400
+
+
+def test_image_descriptions_count_toward_spend(tmp_db) -> None:
+    """Vision pre-pass calls are billed, so the caps and totals must see them."""
+    db, _ = tmp_db
+    s = Session.new(query="Q", enabled_members=["alpha"]); db.create_session(s)
+    db.save_first_opinion(FirstOpinion(
+        session_id=s.id, member_id="m1", real_model="alpha",
+        content="op", tokens_in=10, tokens_out=5, cost_usd=0.10,
+    ))
+    db.save_vision_summary(
+        session_id=s.id, source="upload:a.png", summary="a cat",
+        real_model="eye", tokens_in=100, tokens_out=20, cost_usd=0.03,
+    )
+    since = (datetime.now(timezone.utc) - timedelta(hours=1)).isoformat()
+    assert db.spend_since(since) == pytest.approx(0.13)
+    assert db.spend_per_model_since(since) == pytest.approx({"alpha": 0.10, "eye": 0.03})
+    assert db.session_spend(s.id) == pytest.approx(0.13)

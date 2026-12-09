@@ -159,6 +159,7 @@ async def run_debate_round(
             temperature=member_temp,
         )
         parsed = parse_contribution(result.text)
+        calls = [result]  # both attempts are billed, so both are counted
 
         if not parsed.parse_ok:
             retry_user_msg = (
@@ -172,6 +173,7 @@ async def run_debate_round(
                 member_id, round_index, on_token, prepared,
                 temperature=member_temp,
             )
+            calls.append(result)
             parsed = parse_contribution(result.text)
 
         contrib = RoundContribution(
@@ -188,9 +190,9 @@ async def run_debate_round(
             pros=parsed.pros,
             cons=parsed.cons,
             full_content=result.text,
-            tokens_in=result.tokens_in,
-            tokens_out=result.tokens_out,
-            cost_usd=result.cost_usd,
+            tokens_in=sum(c.tokens_in for c in calls),
+            tokens_out=sum(c.tokens_out for c in calls),
+            cost_usd=sum(c.cost_usd for c in calls),
         )
         db.save_round_contribution(contrib)
         if on_member_finished:

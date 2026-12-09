@@ -92,6 +92,9 @@ async def test_run_debate_round_retries_once_on_parse_failure(tmp_path: Path) ->
     )
     assert out["m1"].position == "recovered"
     assert out["m1"].agree_with_consensus is True
+    # Both attempts were billed, so both count.
+    assert out["m1"].cost_usd == pytest.approx(0.002)
+    assert (out["m1"].tokens_in, out["m1"].tokens_out) == (20, 40)
 
 
 @pytest.mark.asyncio
