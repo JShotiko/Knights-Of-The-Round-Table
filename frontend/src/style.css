@@ -196,22 +196,50 @@ select {
   padding-right: 2rem;
 }
 
+/* A group inside a card is a hairline and a label, not another card. */
 fieldset {
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  padding: 1rem 1.25rem;
-  margin: 1rem 0;
-  background: var(--surface-2);
+  border: 0;
+  border-top: 1px solid var(--border);
+  border-radius: 0;
+  padding: 0.75rem 0 0;
+  margin: 1.5rem 0 0;
+  background: none;
 }
 
-legend {
+legend, .field-label {
   font-weight: 600;
   font-size: var(--fs-xs);
   text-transform: uppercase;
   letter-spacing: 0.06em;
   color: var(--text-muted);
-  padding: 0 0.5rem;
 }
+legend { padding: 0 0.5rem 0 0; }
+
+::placeholder { color: var(--text-faint); opacity: 1; }
+
+/* The one expand/collapse look, matching CollapsibleSection's chevron. */
+details.disclosure > summary {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2rem;
+  cursor: pointer;
+  list-style: none;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  color: var(--text-muted);
+  user-select: none;
+}
+details.disclosure > summary::-webkit-details-marker { display: none; }
+details.disclosure > summary::before {
+  content: '▸';
+  display: inline-block;
+  width: 1rem;
+  flex-shrink: 0;
+  transition: transform 0.15s ease;
+}
+details.disclosure[open] > summary::before { transform: rotate(90deg); }
+details.disclosure > summary:hover { color: var(--text); }
 
 fieldset label {
   display: inline-flex;
@@ -276,6 +304,15 @@ section {
   padding: 1.5rem;
   margin: 1rem 0;
   box-shadow: var(--shadow-sm);
+}
+/* A section rendered inside an open CollapsibleSection is already in a card. */
+.collapsible .body > section {
+  background: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  padding: 0;
+  margin: 0;
 }
 
 code {

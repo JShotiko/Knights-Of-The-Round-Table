@@ -147,7 +147,7 @@ function resetTemplate() {
       </label>
     </fieldset>
 
-    <details class="advanced">
+    <details class="advanced disclosure">
       <summary>Advanced: system prompt template</summary>
       <p class="meta">
         Override the built-in system prompt. Use <code>{{ '{memory}' }}</code> as a placeholder for
@@ -192,7 +192,6 @@ function resetTemplate() {
 .budgets legend { font-weight: 600; padding: 0 0.4rem; }
 .budgets input[type="number"] { width: 7rem; }
 
-.advanced summary { font-weight: 600; cursor: pointer; color: var(--primary); }
 .advanced textarea { margin: 0.5rem 0; }
 
 .actions { margin-top: 1.5rem; display: flex; gap: 0.75rem; align-items: center; }

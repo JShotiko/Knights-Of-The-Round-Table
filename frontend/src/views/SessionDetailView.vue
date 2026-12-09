@@ -205,7 +205,7 @@ const round0Members = computed(() => {
     />
 
     <!-- Context, not the answer: one disclosure after it instead of two bars above. -->
-    <details v-if="hasFullPrompt || hasRoles" class="prompt-roles">
+    <details v-if="hasFullPrompt || hasRoles" class="prompt-roles disclosure">
       <summary>{{ promptRolesLabel }}</summary>
       <pre v-if="hasFullPrompt">{{ store.session.query }}</pre>
       <ul v-if="hasRoles">
@@ -511,18 +511,7 @@ const round0Members = computed(() => {
 
 .prompt-roles {
   margin: 0 0 1.5rem;
-  background: var(--surface-2);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: 0.5rem 0.85rem;
   font-size: var(--fs-sm);
-}
-.prompt-roles summary {
-  cursor: pointer;
-  color: var(--primary);
-  font-weight: 600;
-  font-size: var(--fs-sm);
-  user-select: none;
 }
 .prompt-roles pre {
   margin: 0.6rem 0 0;

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, type PropType } from 'vue'
+import { computed, ref, onMounted, onBeforeUnmount, type PropType } from 'vue'
 import type { FirstOpinion, Round } from '../../api'
 import { resolveLabels, extractCitedModels } from './labelResolver'
 import { formatFirstOpinion } from './firstOpinionProse'
@@ -15,6 +15,25 @@ const props = defineProps({
 })
 
 const memberIds = computed(() => Object.keys(props.memberIdToModel))
+
+// The grid is wider than the page once there are 3+ rounds. The latest round
+// matters most, so the first time the grid becomes visible (its section opens)
+// scroll it to the end; fade the right edge while more columns are off-screen.
+const gridEl = ref<HTMLElement | null>(null)
+const moreRight = ref(false)
+let shownOnce = false
+function updateMore() {
+  const el = gridEl.value
+  if (el) moreRight.value = el.scrollLeft + el.clientWidth < el.scrollWidth - 1
+}
+const resizeObs = new ResizeObserver(() => {
+  const el = gridEl.value
+  if (!el || el.clientWidth === 0) return
+  if (!shownOnce) { shownOnce = true; el.scrollLeft = el.scrollWidth }
+  updateMore()
+})
+onMounted(() => { if (gridEl.value) resizeObs.observe(gridEl.value) })
+onBeforeUnmount(() => resizeObs.disconnect())
 const grid = computed(() => memberIds.value.map(mid => ({
   mid,
   cells: props.rounds.map((r, idx) => ({ r, cell: cellFor(mid, r), changed: changedFrom(mid, idx) })),
@@ -161,7 +180,13 @@ function voteTooltip(vote: string) {
       position vs the previous round. Click any cell to read the full text.
     </p>
 
-    <div class="trajectory-grid" :style="{ '--cols': rounds.length + 1 }">
+    <div
+      ref="gridEl"
+      class="trajectory-grid"
+      :class="{ 'more-right': moreRight }"
+      :style="{ '--cols': rounds.length + 1 }"
+      @scroll.passive="updateMore"
+    >
       <div class="cell head sticky">Member</div>
       <div class="cell head">First opinion</div>
       <div v-for="r in rounds" :key="r.index" class="cell head">Round {{ r.index }}</div>
@@ -267,6 +292,9 @@ function voteTooltip(vote: string) {
 
 .meta { color: var(--text-muted); font-size: var(--fs-sm); margin: 0.25rem 0 1rem; }
 
+.trajectory-grid.more-right {
+  mask-image: linear-gradient(to right, #000 calc(100% - 3rem), transparent);
+}
 .trajectory-grid {
   display: grid;
   grid-template-columns: max-content repeat(var(--cols), minmax(220px, 1fr));

@@ -22,6 +22,19 @@ const FAMILY_BY_KEY = {
   GROQ_API_KEY: 'groq',
   OPENROUTER_API_KEY: 'openrouter',
 }
+const PROVIDER_LABEL = {
+  ANTHROPIC_API_KEY: 'Anthropic (Claude)',
+  OPENAI_API_KEY: 'OpenAI',
+  GEMINI_API_KEY: 'Google Gemini',
+  XAI_API_KEY: 'xAI (Grok)',
+  GROQ_API_KEY: 'Groq',
+  OPENROUTER_API_KEY: 'OpenRouter',
+}
+// Testing needs a saved key or one typed into the field.
+function canTest(key) {
+  const saved = store.data?.secrets_masked?.[key]
+  return (saved && saved !== '(not set)') || newValues[key].trim().length > 0
+}
 // Inverse — used by the Test button to look up the unsaved input value
 // for the family being tested, so paste-and-test works without Save.
 const KEY_BY_FAMILY = Object.fromEntries(
@@ -81,11 +94,14 @@ async function test(family) {
   <form @submit.prevent="save" class="keys-form">
     <table class="keys">
       <thead>
-        <tr><th>Key</th><th>New value</th><th>Currently</th><th>Test</th></tr>
+        <tr><th>Provider</th><th>New value</th><th>Currently</th><th>Test</th></tr>
       </thead>
       <tbody>
         <tr v-for="key in KEYS" :key="key">
-          <td><code>{{ key }}</code></td>
+          <td>
+            <span class="provider-name">{{ PROVIDER_LABEL[key] }}</span>
+            <code class="env-name">{{ key }}</code>
+          </td>
           <td>
             <input
               type="password"
@@ -98,7 +114,7 @@ async function test(family) {
             <button
               type="button"
               class="test-btn"
-              :disabled="testStatus[FAMILY_BY_KEY[key]] === 'testing'"
+              :disabled="testStatus[FAMILY_BY_KEY[key]] === 'testing' || !canTest(key)"
               @click="test(FAMILY_BY_KEY[key])"
             >
               <span v-if="testStatus[FAMILY_BY_KEY[key]] === 'testing'">testing...</span>
@@ -155,4 +171,6 @@ async function test(family) {
 .test-btn { font-size: var(--fs-sm); padding: 0.3rem 0.7rem; min-width: 4.5rem; }
 .saved-flash { color: var(--success); font-size: var(--fs-sm); margin-left: 0.5rem; }
 .save-error { color: var(--danger); font-size: var(--fs-sm); margin-left: 0.5rem; }
+.provider-name { display: block; font-weight: 600; }
+.env-name { font-size: var(--fs-xs); color: var(--text-muted); background: transparent; padding: 0; }
 </style>
