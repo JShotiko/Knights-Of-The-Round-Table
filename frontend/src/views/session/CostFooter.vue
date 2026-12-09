@@ -1,5 +1,5 @@
 <script setup>
-import { formatUsd } from '../../format'
+import { formatUsd, formatCount } from '../../format'
 defineProps({
   perMember: { type: Array, required: true },
   totalTokensIn: { type: Number, default: 0 },
@@ -12,21 +12,20 @@ defineProps({
   <section class="cost-footer">
     <table>
       <thead>
-        <tr><th>Member</th><th>Model</th><th>In</th><th>Out</th><th>Cost</th></tr>
+        <tr><th>Model</th><th class="num">Tokens in</th><th class="num">Tokens out</th><th class="num">Cost</th></tr>
       </thead>
       <tbody>
         <tr v-for="p in perMember" :key="p.member_id">
-          <td>{{ p.member_id }}</td>
           <td><code>{{ p.model }}</code></td>
-          <td>{{ p.tokens_in }}</td>
-          <td>{{ p.tokens_out }}</td>
-          <td>{{ formatUsd(p.cost_usd) }}</td>
+          <td class="num">{{ formatCount(p.tokens_in) }}</td>
+          <td class="num">{{ formatCount(p.tokens_out) }}</td>
+          <td class="num">{{ formatUsd(p.cost_usd) }}</td>
         </tr>
         <tr class="total">
-          <td colspan="2"><strong>Total</strong></td>
-          <td>{{ totalTokensIn }}</td>
-          <td>{{ totalTokensOut }}</td>
-          <td><strong>{{ formatUsd(totalCostUsd) }}</strong></td>
+          <td><strong>Total</strong></td>
+          <td class="num">{{ formatCount(totalTokensIn) }}</td>
+          <td class="num">{{ formatCount(totalTokensOut) }}</td>
+          <td class="num"><strong>{{ formatUsd(totalCostUsd) }}</strong></td>
         </tr>
       </tbody>
     </table>
@@ -59,6 +58,7 @@ defineProps({
 }
 
 .cost-footer tr:last-child td { border-bottom: none; }
+.cost-footer .num { text-align: right; font-variant-numeric: tabular-nums; }
 
 .cost-footer tr.total td {
   border-top: 2px solid var(--text);

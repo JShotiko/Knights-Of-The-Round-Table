@@ -164,7 +164,7 @@ async function onSubmit() {
         <router-link to="/settings/models">Settings → Models</router-link>.
       </div>
       <label>
-        Your question
+        <span class="field-label">Your question</span>
         <InfoButton>
           The question you want the council to debate. Each LLM gives a first opinion in parallel,
           then the council debates over multiple rounds until they reach consensus or you stop.
@@ -188,7 +188,7 @@ async function onSubmit() {
           </InfoButton>
         </legend>
 
-        <details class="roles-help">
+        <details class="roles-help disclosure">
           <summary>What do the roles mean?</summary>
           <p class="meta">
             Each non-default role appends a short instruction to that member's system prompt
@@ -285,7 +285,7 @@ async function onSubmit() {
                     step="0.1"
                     min="0"
                     max="2"
-                    placeholder="1.0"
+                    placeholder="auto"
                   />
                 </td>
                 <td class="col-action">
@@ -369,7 +369,7 @@ async function onSubmit() {
         </div>
       </fieldset>
 
-      <details class="advanced-overrides">
+      <details class="advanced-overrides disclosure">
         <summary>Advanced settings (override defaults for this council)</summary>
         <p class="meta">
           Leave any field blank to use the global default from
@@ -574,54 +574,13 @@ fieldset { min-width: 0; }
   padding-top: 0.5rem;
 }
 
-.add-member-btn {
-  padding: 0.45rem 0.95rem;
-  background: var(--surface-2);
-  color: var(--primary);
-  border: 1px dashed var(--primary);
-  border-radius: var(--radius);
-  font-size: var(--fs-sm);
-  font-weight: 500;
-}
-
-.add-member-btn:hover {
-  background: var(--primary-soft);
-  border-style: solid;
-}
+.add-member-btn { padding: 0.45rem 0.95rem; }
 
 .form-meter { font-size: var(--fs-sm); color: var(--text-muted); }
 .form-meter strong { color: var(--text); }
 
 /* ---- Roles help expandable ---- */
-.roles-help {
-  margin: 0.5rem 0 1rem;
-  padding: 0.6rem 0.85rem;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-}
-
-.roles-help summary {
-  min-height: 2rem;
-  cursor: pointer;
-  font-weight: 600;
-  font-size: var(--fs-sm);
-  color: var(--primary);
-  list-style: none;
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-}
-
-.roles-help summary::before {
-  content: '▸';
-  display: inline-block;
-  font-size: var(--fs-xs);
-  transition: transform 0.15s ease;
-}
-
-.roles-help[open] summary::before { transform: rotate(90deg); }
-.roles-help summary::-webkit-details-marker { display: none; }
+.roles-help { margin: 0.25rem 0 0.75rem; }
 
 .roles-help > p.meta { margin: 0.75rem 0; }
 
@@ -688,18 +647,9 @@ fieldset { min-width: 0; }
 .role-expert { background: var(--success-soft); color: var(--success); }
 
 .advanced-overrides {
-  margin: 1.25rem 0 0;
-  padding: 0.9rem 1.1rem;
-  background: var(--surface-2);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-}
-.advanced-overrides summary {
-  cursor: pointer;
-  font-weight: 600;
-  font-size: var(--fs-sm);
-  color: var(--primary);
-  user-select: none;
+  margin: 1.5rem 0 0;
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--border);
 }
 .advanced-overrides .meta {
   margin: 0.55rem 0 0.85rem;
@@ -805,7 +755,7 @@ fieldset { min-width: 0; }
   .members-table select { min-width: 0; min-height: 2.25rem; }
   .members-table input[type="number"] { width: 100%; min-height: 2.25rem; }
   .new-council { padding: 1rem; }
-  .new-council fieldset { padding: 0.75rem; }
+  .new-council fieldset { padding: 0.75rem 0 0; }
   .convene { width: 100%; }
 }
 </style>

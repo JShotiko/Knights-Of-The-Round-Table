@@ -27,11 +27,11 @@ describe('Contribution', () => {
     expect(html).toContain('Detailed reasoning.')
   })
 
-  it('hides real model name unless showRealNames is true', () => {
-    const hidden = mount(Contribution, { props: { contribution: base, showRealNames: false } })
-    expect(hidden.html()).not.toContain('claude-opus-4-7')
-    const shown = mount(Contribution, { props: { contribution: base, showRealNames: true } })
-    expect(shown.html()).toContain('claude-opus-4-7')
+  it('does not repeat the model name (the round tab above already shows it)', () => {
+    for (const showRealNames of [false, true]) {
+      const w = mount(Contribution, { props: { contribution: base, showRealNames } })
+      expect(w.html()).not.toContain('claude-opus-4-7')
+    }
   })
 
   it('omits citations section when empty', () => {

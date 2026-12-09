@@ -220,7 +220,7 @@ function voteTooltip(vote) {
         Usually a missing or wrong API key.
         <router-link to="/settings/keys">Check API keys</router-link>
       </p>
-      <details v-if="errorDetails.length" class="more error-detail">
+      <details v-if="errorDetails.length" class="more disclosure error-detail">
         <summary>Error details</summary>
         <ul>
           <li v-for="(e, i) in errorDetails" :key="i"><code>{{ e }}</code></li>
@@ -228,7 +228,7 @@ function voteTooltip(vote) {
       </details>
     </template>
 
-    <details v-if="finalPositions.length > 0" class="more final-positions">
+    <details v-if="finalPositions.length > 0 && session.total_rounds > 0" class="more disclosure final-positions">
       <summary>
         How each member voted
         <span class="count">{{ finalPositions.length }}</span>
@@ -279,7 +279,7 @@ function voteTooltip(vote) {
       </p>
     </details>
 
-    <details v-if="whyDetail" class="more why-detail">
+    <details v-if="whyDetail" class="more disclosure why-detail">
       <summary>Why it ended <span class="rule-tag">{{ whyDetail.rule }}</span></summary>
       <p>{{ whyDetail.body }}</p>
     </details>
@@ -385,26 +385,6 @@ header h3 { margin: 0; font-size: var(--fs-lg); font-weight: 700; }
   border-top: 1px solid var(--border);
   padding-top: 0.75rem;
 }
-.more > summary {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  min-height: 2rem;
-  cursor: pointer;
-  font-size: var(--fs-sm);
-  font-weight: 600;
-  color: var(--text-muted);
-  list-style: none;
-}
-.more > summary::-webkit-details-marker { display: none; }
-.more > summary::before {
-  content: '▸';
-  display: inline-block;
-  width: 1rem;
-  transition: transform 0.15s ease;
-}
-.more[open] > summary::before { transform: rotate(90deg); }
-.more > summary:hover { color: var(--text); }
 .more .count {
   background: var(--surface-2);
   border: 1px solid var(--border);

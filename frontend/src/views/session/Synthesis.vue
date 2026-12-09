@@ -46,12 +46,8 @@ defineProps({
 .synthesis h3 { color: var(--primary); font-size: var(--fs-md); margin: 0 0 1rem; }
 
 .synthesis-content {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
   font-size: var(--fs-base);
   line-height: 1.6;
-  padding: 1rem 1.25rem;
 }
 
 .synthesis-content.live::after {
@@ -66,16 +62,9 @@ defineProps({
 
 .minority-view { margin-top: 1.25rem; padding-top: 1.25rem; border-top: 1px solid var(--border); }
 .minority-view h4 { color: var(--text); margin-bottom: 0.5rem; text-transform: none; letter-spacing: 0; font-size: var(--fs-base); }
-.minority-content {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  font-size: var(--fs-base);
-  padding: 1rem 1.25rem;
-}
+.minority-content { font-size: var(--fs-base); line-height: 1.6; }
 
 @media (max-width: 600px) {
   .synthesis { padding: 1rem; }
-  .synthesis-content, .minority-content { padding: 0.85rem 1rem; }
 }
 </style>

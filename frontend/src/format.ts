@@ -19,3 +19,8 @@ export function formatDateTime(iso: string): string {
 export function formatShortDateTime(iso: string): string {
   return shortDateTime.format(new Date(iso))
 }
+
+// Token counts: "11,196", not "11196".
+export function formatCount(n: number | null | undefined): string {
+  return (n || 0).toLocaleString()
+}

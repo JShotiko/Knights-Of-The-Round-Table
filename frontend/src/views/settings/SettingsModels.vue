@@ -153,8 +153,11 @@ async function add() {
   font-size: var(--fs-sm);
 }
 
-.actions { display: flex; gap: 0.4rem; }
+.actions { display: flex; gap: 1rem; }
 .actions button { padding: 0.35rem 0.7rem; font-size: var(--fs-sm); }
+/* Destructive action: quiet until hovered, and not flush against Disable. */
+.actions button.danger { margin-left: auto; background: transparent; border-color: transparent; }
+.actions button.danger:hover { border-color: var(--danger); }
 
 .vision-toggle {
   padding: 0.25rem 0.6rem;

@@ -49,17 +49,7 @@ const active = computed(() =>
 </template>
 
 <style scoped>
-.round {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  padding: 1.25rem 1.5rem;
-  margin: 1rem 0;
-  box-shadow: var(--shadow-sm);
-}
-
 .majority-callout {
-  background: var(--surface-2);
   border-left: 3px solid var(--text-muted);
   padding: 0.5rem 0.85rem;
   border-radius: 0 var(--radius) var(--radius) 0;

@@ -14,10 +14,10 @@ describe('CostFooter', () => {
       },
     })
     const html = w.html()
-    expect(html).toContain('m1')
     expect(html).toContain('alpha')
-    expect(html).toContain('m2')
     expect(html).toContain('beta')
+    // The model column identifies the row; the internal m1/m2 id is not shown.
+    expect(w.text()).not.toContain('m1')
     expect(html).toContain('$0.0100')
     expect(html).toContain('$0.0250')
     expect(html).toContain('$0.0350')
@@ -32,5 +32,15 @@ describe('CostFooter', () => {
     // Free (local) runs read "$0", not "$0.0000".
     expect(w.html()).toContain('$0')
     expect(w.html()).not.toContain('$0.0000')
+  })
+
+  it('formats large token counts with separators', () => {
+    const w = mount(CostFooter, {
+      props: {
+        perMember: [{ member_id: 'm1', model: 'alpha', tokens_in: 11196, tokens_out: 5, cost_usd: 0 }],
+        totalTokensIn: 11196, totalTokensOut: 5, totalCostUsd: 0,
+      },
+    })
+    expect(w.text()).toContain((11196).toLocaleString())
   })
 })
