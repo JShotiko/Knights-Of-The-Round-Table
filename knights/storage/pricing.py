@@ -3,12 +3,21 @@ import os
 import tomllib
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Literal, get_args
+
+# Where a price came from: the LiteLLM price list (replaceable by the next
+# fetch), typed by the user (never overwritten), or a free local model.
+PriceSource = Literal["litellm", "manual", "local"]
+_SOURCES: frozenset[str] = frozenset(get_args(PriceSource))
 
 
 @dataclass(frozen=True)
 class ModelPrice:
     input_per_mtok: float
     output_per_mtok: float
+    source: PriceSource = "litellm"
+    # ISO-8601 UTC time the source last confirmed this price; None if never.
+    updated_at: str | None = None
 
 
 def load_pricing(path: Path) -> dict[str, ModelPrice]:
@@ -19,6 +28,9 @@ def load_pricing(path: Path) -> dict[str, ModelPrice]:
         name: ModelPrice(
             input_per_mtok=cfg["input_per_mtok"],
             output_per_mtok=cfg["output_per_mtok"],
+            # Entries written before sources existed are replaceable seeds.
+            source=cfg.get("source") if cfg.get("source") in _SOURCES else "litellm",
+            updated_at=cfg.get("updated_at"),
         )
         for name, cfg in data.items()
     }
@@ -48,6 +60,9 @@ def save_pricing(path: Path, pricing: dict[str, ModelPrice]) -> None:
         lines.append(f'["{_toml_escape(name)}"]')
         lines.append(f"input_per_mtok = {p.input_per_mtok}")
         lines.append(f"output_per_mtok = {p.output_per_mtok}")
+        lines.append(f'source = "{p.source}"')
+        if p.updated_at:
+            lines.append(f'updated_at = "{_toml_escape(p.updated_at)}"')
         lines.append("")
     body = "\n".join(lines) + ("\n" if lines else "")
     path.parent.mkdir(parents=True, exist_ok=True)
