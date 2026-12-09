@@ -29,6 +29,11 @@ function legacyJsonBlock(text: string): { position?: string; dissent_reason?: st
   }
 }
 
+// Models often start their reasoning with their own "Reasoning:" label.
+function withReasoningLabel(text: string): string {
+  return /^\W*reasoning\b/i.test(text) ? text : `Reasoning: ${text}`
+}
+
 export function formatFirstOpinion(raw: string): string {
   if (!raw) return ''
   // Prefer the structured schema — gives us pros/cons too.
@@ -41,7 +46,7 @@ export function formatFirstOpinion(raw: string): string {
     if (v2.cons.length > 0) {
       parts.push('Cons:\n' + v2.cons.map(c => `  • ${c}`).join('\n'))
     }
-    if (v2.free_text) parts.push(`Reasoning: ${v2.free_text}`)
+    if (v2.free_text) parts.push(withReasoningLabel(v2.free_text))
     return parts.join('\n\n')
   }
   // Legacy fallback: position + dissent_reason from an arbitrary JSON shape.
@@ -49,7 +54,7 @@ export function formatFirstOpinion(raw: string): string {
   if (!legacy) return raw
   const parts: string[] = []
   if (legacy.position) parts.push(`Position: ${legacy.position}`)
-  if (legacy.dissent_reason) parts.push(`Reasoning: ${legacy.dissent_reason}`)
+  if (legacy.dissent_reason) parts.push(withReasoningLabel(legacy.dissent_reason))
   if (legacy.prose) parts.push(legacy.prose)
   return parts.join('\n\n') || raw
 }

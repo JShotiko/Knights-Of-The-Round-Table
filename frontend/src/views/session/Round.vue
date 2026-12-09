@@ -1,6 +1,7 @@
 <script setup>
 import { ref, computed } from 'vue'
 import Contribution from './Contribution.vue'
+import { onTablistKeydown } from '../../tabs'
 
 const props = defineProps({
   round: { type: Object, required: true },
@@ -25,12 +26,20 @@ const active = computed(() =>
       <span v-if="!round.majority_clear" class="meta"> — no clear majority (≤ half).</span>
     </div>
 
-    <div class="tabs">
+    <div
+      class="tabs"
+      role="tablist"
+      :aria-label="`Round ${round.index} contributions`"
+      @keydown="onTablistKeydown($event, round.contributions.map(c => c.member_id), activeMemberId, id => activeMemberId = id)"
+    >
       <button
         v-for="c in round.contributions"
         :key="c.member_id"
         type="button"
         class="tab"
+        role="tab"
+        :aria-selected="c.member_id === activeMemberId"
+        :tabindex="c.member_id === activeMemberId ? 0 : -1"
         :class="{ active: c.member_id === activeMemberId }"
         @click="activeMemberId = c.member_id"
       >
@@ -40,6 +49,7 @@ const active = computed(() =>
     </div>
     <Contribution
       v-if="active"
+      role="tabpanel"
       :contribution="active"
       :show-real-names="showRealNames"
       :label-map="round.label_map"

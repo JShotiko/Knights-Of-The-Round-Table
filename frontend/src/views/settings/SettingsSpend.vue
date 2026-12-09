@@ -112,7 +112,6 @@ const monthRows = computed(() =>
       </section>
     </div>
 
-    <button type="button" class="refresh-btn" @click="refresh">Refresh</button>
   </template>
 </template>
 
@@ -170,7 +169,6 @@ const monthRows = computed(() =>
 .grid td { padding: 0.45rem 0.5rem; font-size: var(--fs-sm); border-bottom: 1px solid var(--border); }
 .grid tr:last-child td { border-bottom: none; }
 
-.refresh-btn { margin-top: 0.5rem; }
 .save-error { color: var(--danger); }
 
 @media (max-width: 720px) {

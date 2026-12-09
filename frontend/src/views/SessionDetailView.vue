@@ -6,6 +6,7 @@ import { useSessionsStore } from '../stores/sessions'
 import { useSessionStream } from '../composables/useSessionStream'
 import { api } from '../api'
 import { formatUsd, formatDateTime } from '../format'
+import { onTablistKeydown } from '../tabs'
 import Round from './session/Round.vue'
 import InFlightRound from './session/InFlightRound.vue'
 import Synthesis from './session/Synthesis.vue'
@@ -304,19 +305,27 @@ const round0Members = computed(() => {
       :force-open="forceCollapse"
       :default-open="isLive"
     >
-      <div class="tabs">
+      <div
+        class="tabs"
+        role="tablist"
+        aria-label="First opinions"
+        @keydown="onTablistKeydown($event, round0Members.map(m => m.member_id), activeRound0Member, id => activeRound0Member = id)"
+      >
         <button
           v-for="m in round0Members"
           :key="m.member_id"
           type="button"
           class="tab"
+          role="tab"
+          :aria-selected="m.member_id === activeRound0Member"
+          :tabindex="m.member_id === activeRound0Member ? 0 : -1"
           :class="{ active: m.member_id === activeRound0Member }"
           @click="activeRound0Member = m.member_id"
         >
           <code>{{ m.model }}</code>
         </button>
       </div>
-      <div v-for="m in round0Members" :key="m.member_id" class="tab-panel" v-show="m.member_id === activeRound0Member">
+      <div v-for="m in round0Members" :key="m.member_id" class="tab-panel" role="tabpanel" v-show="m.member_id === activeRound0Member">
         <FirstOpinionView :content="round0Content(m.member_id)" />
       </div>
     </CollapsibleSection>

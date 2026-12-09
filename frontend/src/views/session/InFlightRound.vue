@@ -1,5 +1,6 @@
 <script setup>
 import { ref, computed } from 'vue'
+import { onTablistKeydown } from '../../tabs'
 
 const props = defineProps({
   roundIndex: { type: Number, required: true },
@@ -43,12 +44,20 @@ const progressLabel = computed(() => {
       <span class="progress">{{ progressLabel }}</span>
     </div>
 
-    <div class="tabs">
+    <div
+      class="tabs"
+      role="tablist"
+      aria-label="Members answering now"
+      @keydown="onTablistKeydown($event, memberIds, activeMember, id => activeMember = id)"
+    >
       <button
         v-for="mid in memberIds"
         :key="mid"
         type="button"
         class="tab"
+        role="tab"
+        :aria-selected="mid === activeMember"
+        :tabindex="mid === activeMember ? 0 : -1"
         :class="{ active: mid === activeMember, [`status-${statusFor(mid)}`]: true }"
         @click="activeMember = mid"
       >
@@ -60,7 +69,7 @@ const progressLabel = computed(() => {
       </button>
     </div>
 
-    <div class="panel">
+    <div class="panel" role="tabpanel">
       <p v-if="memberErrors[activeMember]" class="member-error">
         Provider error: <code>{{ memberErrors[activeMember] }}</code>
       </p>
