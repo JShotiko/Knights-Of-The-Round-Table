@@ -11,7 +11,7 @@
 // Components that want rich rendering (bullets, badges) should call
 // parseStructuredOpinion directly instead of this prose helper.
 
-import { parseStructuredOpinion } from './firstOpinionStructured.ts'
+import { parseStructuredOpinion } from './firstOpinionStructured'
 
 function legacyJsonBlock(text: string): { position?: string; dissent_reason?: string; prose?: string } | null {
   const fenceMatch = text.match(/```(?:json)?\s*\n?([\s\S]*?)\n?```/i)
