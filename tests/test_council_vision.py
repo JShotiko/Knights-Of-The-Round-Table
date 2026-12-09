@@ -253,3 +253,33 @@ async def test_describe_one_actually_sends_the_image_to_a_real_provider() -> Non
 
     content = fake_client.messages.stream.call_args.kwargs["messages"][0]["content"]
     assert any(block["type"] == "image" for block in content)
+
+
+@pytest.mark.asyncio
+async def test_run_vision_prepass_limits_concurrency(tmp_path: Path) -> None:
+    from knights.council.vision import VISION_CONCURRENCY
+    from knights.providers.base import ProviderResult
+
+    class _CountingProvider:
+        name = "eye"
+        family = "fake"
+        supports_native_pdf = False
+        supports_native_images = True
+        active = 0
+        peak = 0
+
+        async def stream(self, system, user_text, prepared, on_token, **kw):
+            type(self).active += 1
+            type(self).peak = max(type(self).peak, type(self).active)
+            await asyncio.sleep(0.01)
+            type(self).active -= 1
+            return ProviderResult(text="desc", tokens_in=1, tokens_out=1, cost_usd=0.0)
+
+    db = Database(tmp_path / "t.db"); db.init_schema()
+    s = Session.new(query="Q", enabled_members=["x"]); db.create_session(s)
+    images = [VisionImage(data=b"i", mime="image/png", source=f"p{i}") for i in range(12)]
+    result = await run_vision_prepass(
+        db=db, session_id=s.id, user_query="Q", images=images, provider=_CountingProvider(),
+    )
+    assert len(result) == 12
+    assert _CountingProvider.peak == VISION_CONCURRENCY

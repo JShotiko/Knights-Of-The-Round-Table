@@ -161,3 +161,36 @@ def test_root_redirects_to_spa_after_phase_d(tmp_path: Path) -> None:
     r = TestClient(app).get("/", follow_redirects=False)
     assert r.status_code == 307
     assert r.headers["location"] == "/app/"
+
+
+def test_upload_dedupe_ignores_case(client) -> None:
+    """macOS file names ignore case, so Doc.pdf and doc.pdf must not share a file."""
+    c, db, tmp = client
+    r = c.post(
+        "/api/v1/council/run",
+        data={"query": "Q", "member": ["x"]},
+        files=[
+            ("files", ("Doc.pdf", b"first", "application/pdf")),
+            ("files", ("doc.pdf", b"second", "application/pdf")),
+        ],
+        follow_redirects=False,
+    )
+    sid = r.json()["session_id"]
+    rows = sorted(db.list_session_files(sid), key=lambda f: f.filename)
+    assert [f.filename for f in rows] == ["Doc.pdf", "doc-2.pdf"]
+    assert [Path(f.path).read_bytes() for f in rows] == [b"first", b"second"]
+    assert all(Path(f.path).parent == tmp / "uploads" / sid for f in rows)
+
+
+def test_rejected_upload_leaves_no_staging_files(client) -> None:
+    c, _, tmp = client
+    big = b"x" * (100 * 1024 * 1024 + 1)
+    r = c.post(
+        "/api/v1/council/run",
+        data={"query": "Q", "member": ["x"]},
+        files=[("files", ("ok.txt", b"fine", "text/plain")),
+               ("files", ("big.bin", big, "application/octet-stream"))],
+        follow_redirects=False,
+    )
+    assert r.status_code == 400
+    assert list((tmp / "uploads").iterdir()) == []

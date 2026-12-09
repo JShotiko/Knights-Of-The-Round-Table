@@ -199,3 +199,18 @@ def test_prepare_inputs_normalize_html(tmp_path: Path) -> None:
     assert "Heading" in joined
     assert "Body text." in joined
     assert "x()" not in joined  # script body stripped
+
+
+def test_prepare_inputs_caps_images_per_request(tmp_path: Path, monkeypatch) -> None:
+    import knights.files.builder as builder
+    monkeypatch.setattr(builder, "MAX_IMAGES_PER_REQUEST", 2)
+    db, sid, uploads = _setup_session(tmp_path)
+    for i in range(3):
+        img = uploads / f"p{i}.png"
+        img.write_bytes(b"\x89PNG" + bytes([i]))
+        db.save_session_file(SessionFile(
+            session_id=sid, filename=img.name, original_name=img.name,
+            mime="image/png", size_bytes=img.stat().st_size, path=str(img),
+        ))
+    p = prepare_inputs(session_id=sid, db=db, mode="normalize")
+    assert [data[-1] for data, _ in p.images] == [0, 1]

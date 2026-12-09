@@ -199,7 +199,9 @@ async def run_session(
             collect_vision_images, render_vision_summaries_for_prompt,
             run_vision_prepass, select_vision_model,
         )
-        vision_images = collect_vision_images(
+        # Off the event loop too: in normalize mode this renders PDF pages.
+        vision_images = await asyncio.to_thread(
+            collect_vision_images,
             session_id=session.id, db=db, mode=session.normalize_mode,
         )
         vision_context = ""

@@ -90,3 +90,13 @@ def test_normalize_pdf_raises_for_encrypted_pdf(tmp_path: Path) -> None:
     with pytest.raises(ValueError) as exc:
         normalize_pdf(p)
     assert "encrypted.pdf" in str(exc.value) or "password" in str(exc.value).lower()
+
+
+def test_normalize_pdf_caps_rendered_pages(tmp_path: Path) -> None:
+    """Text from every page, images only for the first MAX_PDF_PAGE_IMAGES."""
+    from knights.files.normalize import MAX_PDF_PAGE_IMAGES
+    pdf = tmp_path / "long.pdf"
+    _make_pdf(pdf, [f"Page {i}" for i in range(MAX_PDF_PAGE_IMAGES + 5)])
+    texts, images = normalize_pdf(pdf)
+    assert len(texts) == MAX_PDF_PAGE_IMAGES + 5
+    assert len(images) == MAX_PDF_PAGE_IMAGES
