@@ -119,8 +119,8 @@ def _compute_round_majority(contributions: list) -> dict:
         },
         "display": display,
     }
-MAX_FILE_BYTES = 50 * 1024 * 1024
-MAX_SESSION_BYTES = 200 * 1024 * 1024
+MAX_FILE_BYTES = 100 * 1024 * 1024
+MAX_SESSION_BYTES = 400 * 1024 * 1024
 _VALID_ROLES = {"default", "skeptic", "advocate", "domain-expert"}
 
 # Provider-family ↔ secrets-env-var mapping for families that authenticate
@@ -411,9 +411,9 @@ def build_app(
                 if not chunk:
                     break
                 if len(buf) + len(chunk) > MAX_FILE_BYTES:
-                    raise HTTPException(400, f"File {upload.filename!r} exceeds 50 MB")
+                    raise HTTPException(400, f"File {upload.filename!r} exceeds 100 MB")
                 if total_bytes + len(buf) + len(chunk) > MAX_SESSION_BYTES:
-                    raise HTTPException(400, "Total upload exceeds 200 MB")
+                    raise HTTPException(400, "Total upload exceeds 400 MB")
                 buf.extend(chunk)
             if not buf:
                 continue
