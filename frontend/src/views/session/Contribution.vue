@@ -109,8 +109,8 @@ const mismatchLabel = computed(() => {
       <strong>Position:</strong> {{ contribution.position }}
     </div>
 
-    <div v-if="resolvedDissent" class="contrib-dissent">
-      <strong>Dissent:</strong> {{ resolvedDissent }}
+    <div v-if="resolvedDissent" class="contrib-dissent" :class="{ 'is-dissent': contribution.vote !== 'agree' }">
+      <strong>{{ contribution.vote === 'agree' ? 'Reasoning:' : 'Dissent:' }}</strong> {{ resolvedDissent }}
     </div>
 
     <div v-if="resolvedCitations.length > 0" class="contrib-citations">
@@ -206,7 +206,7 @@ const mismatchLabel = computed(() => {
 }
 
 .contrib-position { border-left-color: var(--primary); }
-.contrib-dissent { border-left-color: var(--danger); }
+.contrib-dissent.is-dissent { border-left-color: var(--danger); }
 
 .contrib-citations { margin: 0.5rem 0; font-size: var(--fs-sm); }
 .contrib-citations ul { margin: 0.3rem 0 0; padding-left: 1.4rem; }

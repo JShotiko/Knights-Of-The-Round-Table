@@ -5,7 +5,7 @@ import { useSessionStore } from '../stores/session'
 import { useSessionsStore } from '../stores/sessions'
 import { useSessionStream } from '../composables/useSessionStream'
 import { api } from '../api'
-import { formatUsd } from '../format'
+import { formatUsd, formatDateTime } from '../format'
 import Round from './session/Round.vue'
 import InFlightRound from './session/InFlightRound.vue'
 import Synthesis from './session/Synthesis.vue'
@@ -108,6 +108,12 @@ watch(() => props.id, async (newId) => {
 // Process sections start open only while the debate is live; once it's over
 // the verdict and answer up top are what matter.
 const isLive = computed(() => store.session?.status === 'running')
+const hasFullPrompt = computed(() => (store.session?.query.length || 0) > 200)
+const hasRoles = computed(() => Object.keys(store.session?.roles || {}).length > 0)
+const promptRolesLabel = computed(() =>
+  hasFullPrompt.value && hasRoles.value ? 'Full prompt & member roles'
+    : hasFullPrompt.value ? 'Full prompt' : 'Member roles',
+)
 
 const exportUrl = computed(() => api.exportUrl(props.id))
 
@@ -174,27 +180,13 @@ const round0Members = computed(() => {
       </div>
       <p class="meta">
         <span class="status-pill" :class="`status-${store.session.status}`">{{ store.session.status }}</span>
-        <span v-if="store.session.stop_reason && store.session.status !== 'running'
+        <!-- A failed run's error belongs in the banner, not this meta line. -->
+        <span v-if="store.session.stop_reason && !['running', 'failed'].includes(store.session.status)
                     && store.session.stop_reason !== store.session.status">
           · {{ store.session.stop_reason }}
         </span>
-        · {{ store.session.created_at.slice(0, 19).replace('T', ' ') }}
+        · <time :datetime="store.session.created_at">{{ formatDateTime(store.session.created_at) }}</time>
       </p>
-      <details v-if="store.session.query.length > 200" class="full-prompt">
-        <summary>Show full prompt</summary>
-        <pre>{{ store.session.query }}</pre>
-      </details>
-      <details v-if="Object.keys(store.session.roles || {}).length > 0" class="role-block">
-        <summary>Member roles</summary>
-        <ul>
-          <li v-for="(role, mid) in store.session.roles" :key="mid">
-            <code>{{ store.memberIdToModel[mid] || mid }}</code> →
-            <span class="role-name">{{ role }}</span>
-            <span v-if="store.session.temperatures && store.session.temperatures[mid] !== undefined"
-                  class="temp-tag">temp {{ store.session.temperatures[mid] }}</span>
-          </li>
-        </ul>
-      </details>
     </header>
 
     <ResultBanner
@@ -211,6 +203,20 @@ const round0Members = computed(() => {
       :live-stream="store.synthesisStream"
       :stop-reason="store.session.stop_reason"
     />
+
+    <!-- Context, not the answer: one disclosure after it instead of two bars above. -->
+    <details v-if="hasFullPrompt || hasRoles" class="prompt-roles">
+      <summary>{{ promptRolesLabel }}</summary>
+      <pre v-if="hasFullPrompt">{{ store.session.query }}</pre>
+      <ul v-if="hasRoles">
+        <li v-for="(role, mid) in store.session.roles" :key="mid">
+          <code>{{ store.memberIdToModel[mid] || mid }}</code> →
+          <span class="role-name">{{ role }}</span>
+          <span v-if="store.session.temperatures && store.session.temperatures[mid] !== undefined"
+                class="temp-tag">temp {{ store.session.temperatures[mid] }}</span>
+        </li>
+      </ul>
+    </details>
 
     <div v-if="streamLost" class="error-banner" role="alert">
       Lost the live connection to this council. Refresh the page to see the latest state.
@@ -252,12 +258,11 @@ const round0Members = computed(() => {
       <button type="button" class="toolbar-btn" @click="collapseAll">Collapse all</button>
       <button
         type="button"
-        class="show-real-toggle toolbar-btn"
-        :class="{ active: showRealNames }"
+        class="toolbar-btn"
+        :aria-pressed="!showRealNames"
+        title="Show the anonymous A/B/C labels the models saw during the debate"
         @click="showRealNames = !showRealNames"
-      >
-        {{ showRealNames ? 'Show debate labels (A/B/C)' : 'Show real model names' }}
-      </button>
+      >A/B/C labels</button>
     </div>
 
     <CollapsibleSection
@@ -488,10 +493,10 @@ const round0Members = computed(() => {
   cursor: pointer;
 }
 .toolbar-btn:hover { color: var(--text); background: var(--surface-2); }
-.toolbar-btn.active {
-  background: var(--text);
-  color: var(--bg);
-  border-color: var(--text);
+.toolbar-btn[aria-pressed="true"] {
+  background: var(--primary-soft);
+  color: var(--primary);
+  border-color: var(--primary);
 }
 
 .files-list { list-style: none; padding: 0; margin: 0; }
@@ -504,24 +509,22 @@ const round0Members = computed(() => {
   font-size: var(--fs-sm);
 }
 
-.full-prompt,
-.role-block {
-  margin-top: 0.75rem;
+.prompt-roles {
+  margin: 0 0 1.5rem;
   background: var(--surface-2);
   border: 1px solid var(--border);
   border-radius: var(--radius);
   padding: 0.5rem 0.85rem;
   font-size: var(--fs-sm);
 }
-.full-prompt summary,
-.role-block summary {
+.prompt-roles summary {
   cursor: pointer;
   color: var(--primary);
   font-weight: 600;
   font-size: var(--fs-sm);
   user-select: none;
 }
-.full-prompt pre {
+.prompt-roles pre {
   margin: 0.6rem 0 0;
   white-space: pre-wrap;
   font-family: -apple-system, BlinkMacSystemFont, sans-serif;
@@ -529,15 +532,15 @@ const round0Members = computed(() => {
   line-height: 1.55;
   color: var(--text);
 }
-.role-block ul { list-style: none; padding: 0; margin: 0.5rem 0 0; }
-.role-block li {
+.prompt-roles ul { list-style: none; padding: 0; margin: 0.5rem 0 0; }
+.prompt-roles li {
   padding: 0.3rem 0;
   font-size: var(--fs-sm);
   display: flex;
   align-items: center;
   gap: 0.4rem;
 }
-.role-block code { background: transparent; padding: 0; font-weight: 600; }
+.prompt-roles code { background: transparent; padding: 0; font-weight: 600; }
 .role-name { color: var(--primary); font-weight: 600; }
 .temp-tag {
   background: var(--surface);
@@ -668,19 +671,4 @@ const round0Members = computed(() => {
 
 .debate-header h3 { margin: 0; }
 
-.show-real-toggle {
-  font-size: var(--fs-sm);
-  padding: 0.35rem 0.85rem;
-  background: var(--surface);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-sm);
-  color: var(--text-muted);
-  cursor: pointer;
-}
-
-.show-real-toggle.active {
-  background: var(--text);
-  color: var(--bg);
-  border-color: var(--text);
-}
 </style>

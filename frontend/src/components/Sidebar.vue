@@ -1,4 +1,5 @@
 <script setup>
+import { formatShortDateTime } from '../format'
 import { onMounted, ref } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { useSessionsStore } from '../stores/sessions'
@@ -65,7 +66,7 @@ async function deleteSession(sid, title) {
                 <span class="sidebar-session-title">{{ s.title || s.query.slice(0, 60) }}</span>
                 <span class="sidebar-session-meta">
                   <span class="status-pill" :class="`status-${s.status}`">{{ s.status }}</span>
-                  · {{ s.created_at.slice(0, 10) }}
+                  · <time :datetime="s.created_at">{{ formatShortDateTime(s.created_at) }}</time>
                 </span>
               </span>
             </RouterLink>

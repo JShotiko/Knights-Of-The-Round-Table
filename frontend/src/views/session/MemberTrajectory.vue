@@ -336,7 +336,7 @@ function voteTooltip(vote: string) {
 .legend-changed {
   display: inline-block;
   background: var(--warning);
-  color: white;
+  color: var(--on-warning);
   font-size: var(--fs-xs);
   font-weight: 600;
   padding: 0.05rem 0.45rem;
@@ -362,7 +362,7 @@ function voteTooltip(vote: string) {
 .vote-agree { background: var(--success-soft); color: var(--success); }
 .vote-disagree { background: var(--danger-soft); color: var(--danger); }
 .confidence { background: var(--surface-3); color: var(--text-muted); }
-.changed-tag { background: var(--warning); color: white; }
+.changed-tag { background: var(--warning); color: var(--on-warning); }
 .mismatch {
   background: var(--warning-soft);
   color: var(--warning);
