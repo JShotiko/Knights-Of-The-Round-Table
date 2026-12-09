@@ -210,3 +210,14 @@ async def test_claude_normalize_mode_preserves_image_mime() -> None:
     image_blocks = [c for c in content if c.get("type") == "image"]
     assert len(image_blocks) == 1
     assert image_blocks[0]["source"]["media_type"] == "image/jpeg"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("requested, sent", [(1.5, 1.0), (0.3, 0.3)])
+async def test_claude_caps_temperature_at_one(requested: float, sent: float) -> None:
+    fake_client = MagicMock()
+    fake_client.messages.stream = MagicMock(return_value=_FakeStream([_delta_event("x")]))
+    provider = ClaudeProvider(client=fake_client, model="claude-opus-4-7", pricing={})
+    await provider.stream(system="s", user_text="u", prepared=PreparedInput(),
+                          on_token=lambda _: None, temperature=requested)
+    assert fake_client.messages.stream.call_args.kwargs["temperature"] == sent

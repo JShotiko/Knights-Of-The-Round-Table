@@ -19,7 +19,7 @@ class OpenAIProvider:
         client: AsyncOpenAI,
         model: str,
         pricing: dict[str, ModelPrice],
-        max_tokens: int = 4096,
+        max_tokens: int = 16384,  # reasoning tokens count against this limit
     ) -> None:
         self._client = client
         self.name = model
