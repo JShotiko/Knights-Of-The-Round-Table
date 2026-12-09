@@ -110,11 +110,21 @@ def merge_prices(
     return new, sorted(changed)
 
 
+def is_placeholder(price: ModelPrice) -> bool:
+    """A $0/$0 row the old Pricing tab saved for every unpriced model: never
+    confirmed by the list and never chosen by the user, so not a real price."""
+    return (
+        price.source == "litellm" and price.updated_at is None
+        and price.input_per_mtok == 0 and price.output_per_mtok == 0
+    )
+
+
 def unknown_models(pricing: Mapping[str, ModelPrice], models: Mapping[str, ModelConfig]) -> list[str]:
-    """Configured paid models with no price at all: their cost counts as $0."""
+    """Configured paid models with no real price: their cost counts as $0."""
     return sorted(
         name for name, cfg in models.items()
-        if cfg.provider not in LOCAL_PROVIDERS and name not in pricing
+        if cfg.provider not in LOCAL_PROVIDERS
+        and (name not in pricing or is_placeholder(pricing[name]))
     )
 
 
@@ -140,7 +150,10 @@ def unlisted_models(
     out = []
     for name, cfg in models.items():
         price = pricing.get(name)
-        if price is None or price.source != "litellm" or cfg.provider in LOCAL_PROVIDERS:
+        if (
+            price is None or price.source != "litellm"
+            or cfg.provider in LOCAL_PROVIDERS or is_placeholder(price)
+        ):
             continue
         confirmed = _parse_time(price.updated_at)
         if confirmed is None or confirmed < latest:

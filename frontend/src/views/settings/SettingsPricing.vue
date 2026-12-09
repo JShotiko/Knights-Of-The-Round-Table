@@ -17,11 +17,16 @@ const refreshing = ref(false)
 const saveStatus = ref(null)
 const status = computed(() => store.data?.pricing_status || null)
 
+// Fresh data (after Update now, the switch, or another tab's save) replaces
+// every row except the ones the user is still editing.
 watch(() => store.data, (data) => {
-  if (data?.pricing_rows) {
-    rows.value = data.pricing_rows.map(r => ({ ...r }))
-    edited.value = new Set()
-  }
+  if (!data?.pricing_rows) return
+  const typed = new Map(rows.value.filter(r => edited.value.has(r.name)).map(r => [r.name, r]))
+  rows.value = data.pricing_rows.map(r => {
+    const mine = typed.get(r.name)
+    return mine ? { ...r, input_per_mtok: mine.input_per_mtok, output_per_mtok: mine.output_per_mtok } : { ...r }
+  })
+  edited.value = new Set(data.pricing_rows.filter(r => typed.has(r.name)).map(r => r.name))
 }, { immediate: true })
 
 function markEdited(name) {
@@ -42,6 +47,9 @@ async function updateNow() {
 }
 
 async function useAutomatic(name) {
+  const rest = new Set(edited.value)
+  rest.delete(name)
+  edited.value = rest
   try {
     await api.savePricing([], [name])
     await updateNow()
@@ -70,6 +78,7 @@ async function save() {
     })))
     saveStatus.value = 'saved'
     setTimeout(() => { saveStatus.value = null }, 2000)
+    edited.value = new Set()  // saved: take the server's values
     await store.refresh()
   } catch (e) {
     saveStatus.value = `error: ${e.message}`

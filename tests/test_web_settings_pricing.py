@@ -154,10 +154,23 @@ def test_save_marks_posted_rows_manual_and_keeps_others(tmp_path: Path) -> None:
 
 
 def test_reset_returns_row_to_auto(tmp_path: Path) -> None:
-    app, _ = _auto_client(tmp_path, pricing={"b": ModelPrice(1.0, 2.0, "manual", None)})
+    app, _ = _auto_client(tmp_path, pricing={"b": ModelPrice(1.0, 2.0, "manual", "2026-12-03T00:00:00+00:00")})
     client = TestClient(app)
     client.post("/api/v1/settings/pricing", json={"pricing": [], "reset": ["b"]})
-    assert load_pricing(tmp_path / "pricing.toml")["b"].source == "litellm"
+    price = load_pricing(tmp_path / "pricing.toml")["b"]
+    assert price.source == "litellm"
+    # The list never confirmed the typed price: it must not read "auto · 3 Dec".
+    assert price.updated_at is None
+
+
+def test_zero_placeholder_row_reads_unknown(tmp_path: Path) -> None:
+    """The old Pricing tab saved $0/$0 for unpriced models; that is not a price."""
+    app, _ = _auto_client(tmp_path, pricing={"b": ModelPrice(0.0, 0.0, "litellm", None)})
+    client = TestClient(app)
+    data = client.get("/api/v1/settings").json()
+    row = {r["name"]: r for r in data["pricing_rows"]}["b"]
+    assert row["known"] is False
+    assert "b" in data["pricing_status"]["unknown_models"]
 
 
 def test_settings_and_spend_report_unknown_models(tmp_path: Path) -> None:
