@@ -1,6 +1,8 @@
 import textwrap
 from pathlib import Path
-from knights.storage.settings import load_settings, load_secrets
+from knights.storage.settings import (
+    PricingConfig, Settings, load_settings, load_secrets, save_settings,
+)
 
 
 def test_load_settings_returns_models_and_council_defaults(tmp_path: Path) -> None:
@@ -65,3 +67,14 @@ def test_load_settings_handles_dotted_model_names_with_quoted_keys(tmp_path: Pat
     assert "gemini-2.5-pro" in settings.models
     assert "gpt-4.5-turbo" in settings.models
     assert settings.models["gemini-2.5-pro"].provider == "google"
+
+
+def test_pricing_section_round_trips(tmp_path: Path) -> None:
+    s = Settings(pricing=PricingConfig(auto_update=False, source_url="https://example.test/p.json"))
+    save_settings(tmp_path / "s.toml", s)
+    assert load_settings(tmp_path / "s.toml").pricing == s.pricing
+
+
+def test_missing_pricing_section_uses_defaults(tmp_path: Path) -> None:
+    (tmp_path / "s.toml").write_text("[council]\nmax_rounds = 3\n")
+    assert load_settings(tmp_path / "s.toml").pricing == PricingConfig()

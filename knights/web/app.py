@@ -1,5 +1,6 @@
 from __future__ import annotations
 import asyncio
+from dataclasses import replace
 import mimetypes
 import re
 import shutil
@@ -606,7 +607,7 @@ def build_app(
             raise HTTPException(404)
         new_models = dict(live.settings.models)
         new_models[name] = _replace(cfg, enabled=not cfg.enabled)
-        live.replace_settings(Settings(models=new_models, council=live.settings.council), persist=True)
+        live.replace_settings(replace(live.settings, models=new_models), persist=True)
         return {"ok": True, "enabled": not cfg.enabled}
 
     @app.post("/api/v1/settings/models/{name:path}/toggle-vision")
@@ -621,7 +622,7 @@ def build_app(
             raise HTTPException(404)
         new_models = dict(live.settings.models)
         new_models[name] = _replace(cfg, supports_vision=not cfg.supports_vision)
-        live.replace_settings(Settings(models=new_models, council=live.settings.council), persist=True)
+        live.replace_settings(replace(live.settings, models=new_models), persist=True)
         return {"ok": True, "supports_vision": not cfg.supports_vision}
 
     @app.post("/api/v1/settings/models")
@@ -653,7 +654,7 @@ def build_app(
             enabled=True, default_in_council=default_in_council,
             supports_vision=supports_vision,
         )
-        live.replace_settings(Settings(models=new_models, council=live.settings.council), persist=True)
+        live.replace_settings(replace(live.settings, models=new_models), persist=True)
         return {"ok": True}
 
     @app.post("/api/v1/settings/models/{name:path}/delete")
@@ -667,7 +668,7 @@ def build_app(
         if live.settings.council.chair_model == name:
             fallback = next((k for k, v in new_models.items() if v.enabled), "")
             new_council = _replace(live.settings.council, chair_model=fallback)
-        live.replace_settings(Settings(models=new_models, council=new_council), persist=True)
+        live.replace_settings(replace(live.settings, models=new_models, council=new_council), persist=True)
         return {"ok": True}
 
     @app.post("/api/v1/settings/keys")
@@ -777,7 +778,7 @@ def build_app(
             daily_budget_usd=daily_budget_usd,
             monthly_budget_usd=monthly_budget_usd,
         )
-        live.replace_settings(Settings(models=live.settings.models, council=new_council), persist=True)
+        live.replace_settings(replace(live.settings, council=new_council), persist=True)
         return {"ok": True}
 
     @app.post("/api/v1/settings/pricing")

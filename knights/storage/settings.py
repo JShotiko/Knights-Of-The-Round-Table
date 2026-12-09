@@ -58,10 +58,23 @@ class CouncilDefaults:
     monthly_budget_usd: float = 0.0
 
 
+# LiteLLM's public, community-maintained price list (about 7,500 models).
+DEFAULT_PRICE_LIST_URL = (
+    "https://raw.githubusercontent.com/BerriAI/litellm/main/model_prices_and_context_window.json"
+)
+
+
+@dataclass(frozen=True)
+class PricingConfig:
+    auto_update: bool = True
+    source_url: str = DEFAULT_PRICE_LIST_URL
+
+
 @dataclass(frozen=True)
 class Settings:
     models: dict[str, ModelConfig] = field(default_factory=dict)
     council: CouncilDefaults = field(default_factory=CouncilDefaults)
+    pricing: PricingConfig = field(default_factory=PricingConfig)
 
 
 def load_settings(path: Path) -> Settings:
@@ -95,7 +108,12 @@ def load_settings(path: Path) -> Settings:
         daily_budget_usd=float(council_data.get("daily_budget_usd", 0.0)),
         monthly_budget_usd=float(council_data.get("monthly_budget_usd", 0.0)),
     )
-    return Settings(models=models, council=council)
+    pricing_data = data.get("pricing") or {}
+    pricing = PricingConfig(
+        auto_update=bool(pricing_data.get("auto_update", True)),
+        source_url=str(pricing_data.get("source_url", DEFAULT_PRICE_LIST_URL)),
+    )
+    return Settings(models=models, council=council, pricing=pricing)
 
 
 def load_secrets(path: Path) -> dict[str, str]:
@@ -160,6 +178,10 @@ def save_settings(path: Path, settings: Settings) -> None:
         # Sanitize by replacing ''' with '' to avoid TOML parser issues.
         safe = settings.council.system_prompt_template.replace("'''", "''")
         lines.append(f"system_prompt_template = '''{safe}'''")
+    lines.append("")
+    lines.append("[pricing]")
+    lines.append(f"auto_update = {str(settings.pricing.auto_update).lower()}")
+    lines.append(f'source_url = "{_toml_escape(settings.pricing.source_url)}"')
     body = "\n".join(lines) + "\n"
     _atomic_write_text(path, body)
 
