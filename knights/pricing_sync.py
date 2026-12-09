@@ -206,7 +206,7 @@ def save_status(path: Path, status: PricingStatus) -> None:
     os.replace(tmp, path)
 
 
-def _utc_now() -> str:
+def utc_now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
@@ -227,7 +227,7 @@ class PriceUpdater:
         async with self._lock:
             path = live.data_dir / STATUS_FILE
             status = load_status(path)
-            now = _utc_now()
+            now = utc_now()
             status.last_attempt_at = now
             url = live.settings.pricing.source_url
             log.info("price refresh: fetching %s", url)
