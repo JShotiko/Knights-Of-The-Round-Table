@@ -47,3 +47,19 @@ def test_recent_sessions_via_v1_api(client: TestClient) -> None:
     data = r.json()
     assert "sessions" in data
     assert isinstance(data["sessions"], list)
+
+
+def test_models_report_missing_api_keys(tmp_path: Path) -> None:
+    """Home warns before convening a member that can't authenticate."""
+    db = Database(tmp_path / "t.db"); db.init_schema()
+    settings = Settings(
+        models={
+            "claude": ModelConfig(name="claude", provider="anthropic", enabled=True),
+            "gemini": ModelConfig(name="gemini", provider="google", enabled=True),
+            "qwen": ModelConfig(name="qwen", provider="ollama", enabled=True),
+        },
+        council=CouncilDefaults(chair_model="claude"),
+    )
+    app = build_app(db=db, settings=settings, secrets={"ANTHROPIC_API_KEY": "sk-test"}, pricing={})
+    models = TestClient(app).get("/api/v1/models").json()["models"]
+    assert {m["name"]: m["has_key"] for m in models} == {"claude": True, "gemini": False, "qwen": True}

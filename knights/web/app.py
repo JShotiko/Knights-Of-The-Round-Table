@@ -148,6 +148,12 @@ _VALID_PROVIDERS: set[str] = set(_FAMILY_ENV_VAR.keys()) | set(_KEYLESS_PROVIDER
 _API_KEY_NAMES: tuple[str, ...] = tuple(_FAMILY_ENV_VAR.values())
 
 
+def _has_key(provider: str, secrets: dict[str, str]) -> bool:
+    """Whether a model's provider can authenticate. Keyless providers (local
+    daemons) always count; this does not check that the daemon is running."""
+    return provider in _KEYLESS_PROVIDERS or bool(secrets.get(_FAMILY_ENV_VAR.get(provider, ""), ""))
+
+
 def _parse_member_roles_temps(
     form, member: list[str]
 ) -> tuple[dict[str, str], dict[str, float]]:
@@ -346,6 +352,7 @@ def build_app(
                 "enabled": m.enabled,
                 "default_in_council": m.default_in_council,
                 "supports_vision": m.supports_vision,
+                "has_key": _has_key(m.provider, live.secrets),
             }
             for m in live.settings.models.values() if m.enabled
         ]
