@@ -4,6 +4,7 @@ import { resolveLabels, extractCitedModels } from './labelResolver.ts'
 import { formatFirstOpinion } from './firstOpinionProse.ts'
 import { parseStructuredOpinion } from './firstOpinionStructured.ts'
 import TextModal from './TextModal.vue'
+import { toPlainText } from '../../markdown'
 
 const props = defineProps({
   firstOpinions: { type: Array, required: true },
@@ -112,7 +113,7 @@ function changedFrom(mid, roundIdx) {
 }
 
 function truncate(s, n = 140) {
-  if (!s) return ''
+  s = toPlainText(s)
   return s.length > n ? s.slice(0, n) + '…' : s
 }
 
@@ -150,7 +151,6 @@ function voteTooltip(vote) {
 
 <template>
   <section v-if="rounds.length > 0 || firstOpinions.length > 0" class="trajectory">
-    <h3>Member trajectory</h3>
     <p class="meta">
       How each member's position evolved across rounds. Cells marked
       <span class="legend-changed">changed</span> indicate the member shifted
@@ -256,14 +256,13 @@ function voteTooltip(vote) {
 .trajectory {
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   padding: 1.25rem 1.5rem;
   margin: 1rem 0;
   box-shadow: var(--shadow-sm);
 }
 
-.trajectory h3 { margin: 0; }
-.meta { color: var(--text-muted); font-size: 0.88rem; margin: 0.25rem 0 1rem; }
+.meta { color: var(--text-muted); font-size: var(--fs-sm); margin: 0.25rem 0 1rem; }
 
 .trajectory-grid {
   display: grid;
@@ -271,14 +270,14 @@ function voteTooltip(vote) {
   gap: 1px;
   background: var(--border);
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius);
   overflow-x: auto;
 }
 
 .cell {
   background: var(--surface);
   padding: 0.7rem 0.85rem;
-  font-size: 0.88rem;
+  font-size: var(--fs-sm);
   line-height: 1.45;
   min-width: 0;
 }
@@ -286,14 +285,14 @@ function voteTooltip(vote) {
 .cell.head, .cell.row-head {
   background: var(--surface-2);
   font-weight: 600;
-  font-size: 0.78rem;
+  font-size: var(--fs-xs);
   text-transform: uppercase;
   letter-spacing: 0.05em;
   color: var(--text-muted);
 }
 
 .cell.row-head { text-transform: none; letter-spacing: 0; }
-.cell.row-head code { background: transparent; padding: 0; font-weight: 700; color: var(--text); font-size: 0.85rem; }
+.cell.row-head code { background: transparent; padding: 0; font-weight: 700; color: var(--text); font-size: var(--fs-sm); }
 
 .cell.sticky { position: sticky; left: 0; z-index: 1; }
 
@@ -312,7 +311,7 @@ function voteTooltip(vote) {
 }
 
 .expand-hint {
-  font-size: 0.74rem;
+  font-size: var(--fs-xs);
   color: var(--primary);
   margin: 0.35rem 0 0;
   font-style: normal;
@@ -322,8 +321,8 @@ function voteTooltip(vote) {
   background: var(--primary-soft);
   color: var(--primary);
   padding: 0.05rem 0.55rem;
-  border-radius: 999px;
-  font-size: 0.7rem;
+  border-radius: var(--radius-pill);
+  font-size: var(--fs-xs);
   font-weight: 600;
   text-transform: lowercase;
   margin-left: 0.5rem;
@@ -335,10 +334,10 @@ function voteTooltip(vote) {
   display: inline-block;
   background: var(--warning);
   color: white;
-  font-size: 0.68rem;
+  font-size: var(--fs-xs);
   font-weight: 600;
   padding: 0.05rem 0.45rem;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   text-transform: lowercase;
 }
 
@@ -352,8 +351,8 @@ function voteTooltip(vote) {
 .badge {
   display: inline-flex;
   padding: 0.1rem 0.45rem;
-  border-radius: 999px;
-  font-size: 0.7rem;
+  border-radius: var(--radius-pill);
+  font-size: var(--fs-xs);
   font-weight: 600;
   text-transform: lowercase;
 }
@@ -367,7 +366,7 @@ function voteTooltip(vote) {
   border: 1px solid var(--warning);
   text-transform: none;
   font-weight: 600;
-  font-size: 0.66rem;
+  font-size: var(--fs-xs);
   cursor: help;
 }
 
@@ -376,16 +375,16 @@ function voteTooltip(vote) {
 .responding-to-mini {
   margin: 0.45rem 0 0;
   padding: 0.35rem 0.55rem;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   border: 1px solid var(--border);
-  font-size: 0.78rem;
+  font-size: var(--fs-xs);
   display: flex;
   align-items: center;
   gap: 0.35rem;
   flex-wrap: wrap;
 }
 .responding-to-mini strong {
-  font-size: 0.7rem;
+  font-size: var(--fs-xs);
   text-transform: uppercase;
   letter-spacing: 0.04em;
 }
@@ -402,24 +401,24 @@ function voteTooltip(vote) {
 .responding-to-mini .member-chip {
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   padding: 0.05rem 0.5rem;
   font-family: "SF Mono", Monaco, monospace;
-  font-size: 0.72rem;
+  font-size: var(--fs-xs);
   font-weight: 600;
 }
 
-.dissent, .cites { margin: 0.5rem 0 0; font-size: 0.82rem; color: var(--text-muted); }
+.dissent, .cites { margin: 0.5rem 0 0; font-size: var(--fs-sm); color: var(--text-muted); }
 .dissent strong, .cites strong { color: var(--text); }
 
 .cite-chip {
   display: inline-block;
   background: var(--surface-2);
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   padding: 0.1rem 0.45rem;
   margin-left: 0.3rem;
-  font-size: 0.78rem;
+  font-size: var(--fs-xs);
 }
 
 .first-op { color: var(--text-muted); font-style: italic; }

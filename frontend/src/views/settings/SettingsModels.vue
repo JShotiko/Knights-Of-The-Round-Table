@@ -136,7 +136,7 @@ async function add() {
 }
 
 .models th {
-  font-size: 0.74rem;
+  font-size: var(--fs-xs);
   text-transform: uppercase;
   letter-spacing: 0.06em;
   color: var(--text-muted);
@@ -150,17 +150,17 @@ async function add() {
   padding: 0.7rem 0.75rem;
   border-bottom: 1px solid var(--border);
   vertical-align: middle;
-  font-size: 0.92rem;
+  font-size: var(--fs-sm);
 }
 
 .actions { display: flex; gap: 0.4rem; }
-.actions button { padding: 0.35rem 0.7rem; font-size: 0.85rem; }
+.actions button { padding: 0.35rem 0.7rem; font-size: var(--fs-sm); }
 
 .vision-toggle {
   padding: 0.25rem 0.6rem;
-  font-size: 0.78rem;
+  font-size: var(--fs-xs);
   font-weight: 600;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   border: 1px solid var(--border);
   background: var(--surface);
   color: var(--text-muted);
@@ -178,7 +178,7 @@ async function add() {
   margin-top: 1.5rem;
   padding: 1.25rem 1.5rem;
   border: 1px dashed var(--border-strong);
-  border-radius: 10px;
+  border-radius: var(--radius-lg);
   background: var(--surface-2);
   display: flex;
   flex-wrap: wrap;
@@ -192,7 +192,7 @@ async function add() {
   text-transform: none;
   letter-spacing: 0;
   color: var(--text);
-  font-size: 1rem;
+  font-size: var(--fs-base);
 }
 
 .add-model label { margin: 0; flex: 0 0 auto; min-width: 16rem; }
@@ -206,7 +206,7 @@ async function add() {
   background: var(--danger-soft);
   color: var(--danger);
   border: 1px solid var(--danger);
-  border-radius: 6px;
-  font-size: 0.9rem;
+  border-radius: var(--radius-sm);
+  font-size: var(--fs-sm);
 }
 </style>

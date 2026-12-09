@@ -53,7 +53,7 @@ async function discard(c) {
   background: var(--surface);
   color: var(--text);
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   padding: 1rem 1.1rem;
   width: 360px;
   z-index: 1000;
@@ -64,7 +64,7 @@ async function discard(c) {
   color: var(--text);
   text-transform: none;
   letter-spacing: 0;
-  font-size: 1rem;
+  font-size: var(--fs-base);
   margin: 0 0 0.25rem;
 }
 
@@ -79,7 +79,7 @@ async function discard(c) {
   align-items: center;
   gap: 0.5rem;
   flex-wrap: wrap;
-  font-size: 0.9rem;
+  font-size: var(--fs-sm);
 }
 
 .memory-toast li:last-child { border-bottom: none; }
@@ -91,17 +91,17 @@ async function discard(c) {
   flex: 1;
   min-width: 200px;
   font-family: -apple-system, BlinkMacSystemFont, sans-serif;
-  font-size: 0.88rem;
+  font-size: var(--fs-sm);
   font-style: italic;
 }
 
 .actions { display: flex; gap: 0.4rem; }
-.actions button { font-size: 0.8rem; padding: 0.25rem 0.6rem; }
+.actions button { font-size: var(--fs-sm); padding: 0.25rem 0.6rem; }
 
-.resolved { font-size: 0.85rem; }
+.resolved { font-size: var(--fs-sm); }
 .resolved.success { color: var(--success); }
 .resolved.muted { color: var(--text-muted); }
 
-.toast-enter-active, .toast-leave-active { transition: all 0.2s ease; }
+.toast-enter-active, .toast-leave-active { transition: opacity 0.2s ease, transform 0.2s ease; }
 .toast-enter-from, .toast-leave-to { opacity: 0; transform: translateY(8px); }
 </style>

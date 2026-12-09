@@ -5,6 +5,7 @@ import { useSessionStore } from '../stores/session'
 import { useSessionsStore } from '../stores/sessions'
 import { useSessionStream } from '../composables/useSessionStream'
 import { api } from '../api'
+import { formatUsd } from '../format'
 import Round from './session/Round.vue'
 import InFlightRound from './session/InFlightRound.vue'
 import Synthesis from './session/Synthesis.vue'
@@ -104,6 +105,10 @@ watch(() => props.id, async (newId) => {
   activeRound0Member.value = null
 })
 
+// Process sections start open only while the debate is live; once it's over
+// the verdict and answer up top are what matter.
+const isLive = computed(() => store.session?.status === 'running')
+
 const exportUrl = computed(() => api.exportUrl(props.id))
 
 async function stop() {
@@ -149,7 +154,9 @@ const round0Members = computed(() => {
   <template v-else-if="store.session">
     <header class="session-header">
       <div class="title-row">
-        <h2>{{ store.session.title || (store.session.query.length > 80 ? store.session.query.slice(0, 80) + '…' : store.session.query) }}</h2>
+        <!-- The stored title is the query cut at 80 chars mid-word; show the
+             real question and let CSS clamp it with a proper ellipsis. -->
+        <h2 class="session-title">{{ store.session.query }}</h2>
         <div class="actions">
           <button
             v-if="store.session.status === 'running'"
@@ -167,12 +174,13 @@ const round0Members = computed(() => {
       </div>
       <p class="meta">
         <span class="status-pill" :class="`status-${store.session.status}`">{{ store.session.status }}</span>
-        <span v-if="store.session.stop_reason && store.session.status !== 'running'">
+        <span v-if="store.session.stop_reason && store.session.status !== 'running'
+                    && store.session.stop_reason !== store.session.status">
           · {{ store.session.stop_reason }}
         </span>
         · {{ store.session.created_at.slice(0, 19).replace('T', ' ') }}
       </p>
-      <details v-if="store.session.query.length > 80" class="full-prompt">
+      <details v-if="store.session.query.length > 200" class="full-prompt">
         <summary>Show full prompt</summary>
         <pre>{{ store.session.query }}</pre>
       </details>
@@ -194,6 +202,14 @@ const round0Members = computed(() => {
       :rounds="store.rounds"
       :synthesis="store.synthesis"
       :member-id-to-model="store.memberIdToDisplay"
+    />
+
+    <!-- The chair's answer is what the user came for: directly under the
+         verdict, never collapsible. The process sections below are evidence. -->
+    <Synthesis
+      :synthesis="store.synthesis"
+      :live-stream="store.synthesisStream"
+      :stop-reason="store.session.stop_reason"
     />
 
     <div v-if="streamLost" class="error-banner" role="alert">
@@ -249,6 +265,7 @@ const round0Members = computed(() => {
       title="Attached files"
       :badge="`${store.sessionFiles.length} file${store.sessionFiles.length === 1 ? '' : 's'}`"
       :force-open="forceCollapse"
+      :default-open="isLive"
     >
       <ul class="files-list">
         <li v-for="f in store.sessionFiles" :key="f.filename">
@@ -280,6 +297,7 @@ const round0Members = computed(() => {
       title="First Opinions"
       :badge="`${round0Members.length} member${round0Members.length === 1 ? '' : 's'}`"
       :force-open="forceCollapse"
+      :default-open="isLive"
     >
       <div class="tabs">
         <button
@@ -321,6 +339,7 @@ const round0Members = computed(() => {
       :title="`Round ${round.index}`"
       :badge="`${round.contributions.length} contribution${round.contributions.length === 1 ? '' : 's'}`"
       :force-open="forceCollapse"
+      :default-open="isLive"
     >
       <div
         v-for="c in store.clarifications.filter(x => x.round_index === round.index)"
@@ -338,21 +357,10 @@ const round0Members = computed(() => {
     </CollapsibleSection>
 
     <CollapsibleSection
-      v-if="store.synthesis || store.synthesisStream"
-      title="Synthesis"
-      :force-open="forceCollapse"
-    >
-      <Synthesis
-        :synthesis="store.synthesis"
-        :live-stream="store.synthesisStream"
-        :stop-reason="store.session.stop_reason"
-      />
-    </CollapsibleSection>
-
-    <CollapsibleSection
       v-if="store.rounds.length > 0 || store.firstOpinions.length > 0"
       title="Member trajectory"
       :force-open="forceCollapse"
+      :default-open="isLive"
     >
       <MemberTrajectory
         :first-opinions="store.firstOpinions"
@@ -364,8 +372,9 @@ const round0Members = computed(() => {
 
     <CollapsibleSection
       title="Cost & tokens"
-      :badge="`$${(store.session.total_cost_usd || 0).toFixed(4)}`"
+      :badge="formatUsd(store.session.total_cost_usd)"
       :force-open="forceCollapse"
+      :default-open="isLive"
     >
       <CostFooter
         :per-member="store.perMember"
@@ -385,7 +394,7 @@ const round0Members = computed(() => {
   background: var(--danger-soft);
   color: var(--danger);
   border: 1px solid var(--danger);
-  border-radius: 8px;
+  border-radius: var(--radius);
   margin: 1rem 0;
 }
 
@@ -394,7 +403,7 @@ const round0Members = computed(() => {
 .active-clarifications {
   background: var(--surface);
   border: 1px solid var(--primary-soft);
-  border-radius: 10px;
+  border-radius: var(--radius-lg);
   padding: 0.85rem 1.1rem;
   margin: 1rem 0;
   box-shadow: var(--shadow-sm);
@@ -406,13 +415,13 @@ const round0Members = computed(() => {
   flex-wrap: wrap;
   margin-bottom: 0.55rem;
 }
-.active-clarifications header strong { color: var(--primary); font-size: 0.95rem; }
-.active-clarifications header .meta { color: var(--text-muted); font-size: 0.82rem; }
+.active-clarifications header strong { color: var(--primary); font-size: var(--fs-base); }
+.active-clarifications header .meta { color: var(--text-muted); font-size: var(--fs-sm); }
 .active-clarifications header code {
   background: var(--surface-2);
   padding: 0.05rem 0.35rem;
-  border-radius: 4px;
-  font-size: 0.78rem;
+  border-radius: var(--radius-sm);
+  font-size: var(--fs-xs);
 }
 .active-clarifications ul { list-style: none; padding: 0; margin: 0; }
 .active-clarifications li {
@@ -421,16 +430,16 @@ const round0Members = computed(() => {
   gap: 0.6rem;
   padding: 0.5rem 0.75rem;
   background: var(--surface-2);
-  border-radius: 8px;
+  border-radius: var(--radius);
   margin-bottom: 0.4rem;
 }
 .active-clarifications .round-tag {
   background: var(--success-soft);
   color: var(--success);
-  font-size: 0.72rem;
+  font-size: var(--fs-xs);
   font-weight: 600;
   padding: 0.15rem 0.55rem;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   flex-shrink: 0;
   text-transform: lowercase;
   letter-spacing: 0.03em;
@@ -440,7 +449,7 @@ const round0Members = computed(() => {
   color: var(--warning);
 }
 .active-clarifications .text {
-  font-size: 0.9rem;
+  font-size: var(--fs-sm);
   line-height: 1.45;
   color: var(--text);
 }
@@ -448,17 +457,17 @@ const round0Members = computed(() => {
 .clarif-marker {
   background: var(--surface-2);
   border-left: 3px solid var(--primary);
-  border-radius: 0 6px 6px 0;
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
   padding: 0.5rem 0.85rem;
   margin: 0 0 0.75rem;
-  font-size: 0.88rem;
+  font-size: var(--fs-sm);
   display: flex;
   flex-direction: column;
   gap: 0.25rem;
 }
 .clarif-marker strong {
   color: var(--primary);
-  font-size: 0.78rem;
+  font-size: var(--fs-xs);
   text-transform: uppercase;
   letter-spacing: 0.04em;
 }
@@ -470,11 +479,11 @@ const round0Members = computed(() => {
   flex-wrap: wrap;
 }
 .toolbar-btn {
-  font-size: 0.82rem;
+  font-size: var(--fs-sm);
   padding: 0.4rem 0.85rem;
   background: var(--surface);
   border: 1px solid var(--border-strong);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   color: var(--text-muted);
   cursor: pointer;
 }
@@ -489,10 +498,10 @@ const round0Members = computed(() => {
 .files-list li {
   padding: 0.5rem 0.75rem;
   background: var(--surface-2);
-  border-radius: 8px;
+  border-radius: var(--radius);
   border: 1px solid var(--border);
   margin-bottom: 0.4rem;
-  font-size: 0.9rem;
+  font-size: var(--fs-sm);
 }
 
 .full-prompt,
@@ -500,30 +509,30 @@ const round0Members = computed(() => {
   margin-top: 0.75rem;
   background: var(--surface-2);
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius);
   padding: 0.5rem 0.85rem;
-  font-size: 0.88rem;
+  font-size: var(--fs-sm);
 }
 .full-prompt summary,
 .role-block summary {
   cursor: pointer;
   color: var(--primary);
   font-weight: 600;
-  font-size: 0.82rem;
+  font-size: var(--fs-sm);
   user-select: none;
 }
 .full-prompt pre {
   margin: 0.6rem 0 0;
   white-space: pre-wrap;
   font-family: -apple-system, BlinkMacSystemFont, sans-serif;
-  font-size: 0.92rem;
+  font-size: var(--fs-sm);
   line-height: 1.55;
   color: var(--text);
 }
 .role-block ul { list-style: none; padding: 0; margin: 0.5rem 0 0; }
 .role-block li {
   padding: 0.3rem 0;
-  font-size: 0.88rem;
+  font-size: var(--fs-sm);
   display: flex;
   align-items: center;
   gap: 0.4rem;
@@ -533,9 +542,9 @@ const round0Members = computed(() => {
 .temp-tag {
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   padding: 0.05rem 0.55rem;
-  font-size: 0.72rem;
+  font-size: var(--fs-xs);
   color: var(--text-muted);
   margin-left: auto;
 }
@@ -551,19 +560,28 @@ const round0Members = computed(() => {
 /* 18rem basis: on narrow screens the buttons wrap below instead of
    squeezing the title to one word per line. */
 .title-row h2 { margin: 0; flex: 1 1 18rem; min-width: 0; }
+.session-title {
+  font-size: var(--fs-lg);
+  line-height: 1.35;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
 .actions { display: flex; gap: 0.5rem; align-items: center; }
 
 .stop-btn, .export-btn, .rerun-btn {
-  font-size: 0.85rem;
+  font-size: var(--fs-sm);
   padding: 0.4rem 0.85rem;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   text-decoration: none;
   display: inline-flex;
   align-items: center;
   border: 1px solid;
   cursor: pointer;
   font-family: inherit;
-  transition: all 0.15s ease;
+  transition: color 0.15s ease, background-color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
 .stop-btn { background: var(--danger-soft); color: var(--danger); border-color: var(--danger-soft); }
@@ -575,46 +593,31 @@ const round0Members = computed(() => {
 .rerun-btn { background: var(--primary-soft); color: var(--primary); border-color: var(--primary-soft); }
 .rerun-btn:hover:not(:disabled) { background: var(--primary); color: var(--primary-on); }
 
-.status-pill {
-  display: inline-flex;
-  align-items: center;
-  padding: 0.15rem 0.6rem;
-  border-radius: 999px;
-  font-size: 0.75rem;
-  font-weight: 600;
-  background: var(--surface-3);
-  color: var(--text-muted);
-}
-
-.status-consensus { background: var(--success-soft); color: var(--success); }
-.status-running { background: var(--primary-soft); color: var(--primary); }
-.status-failed, .status-cancelled { background: var(--danger-soft); color: var(--danger); }
-.status-stagnated, .status-capped { background: var(--warning-soft); color: var(--warning); }
 
 .session-files {
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   padding: 1.25rem 1.5rem;
   margin: 1rem 0;
   box-shadow: var(--shadow-sm);
 }
 
-.session-files h3 { margin: 0 0 0.75rem; font-size: 1.05rem; }
+.session-files h3 { margin: 0 0 0.75rem; font-size: var(--fs-base); }
 .session-files ul { list-style: none; padding: 0; margin: 0.5rem 0; }
 .session-files li {
   padding: 0.5rem 0.75rem;
   background: var(--surface-2);
-  border-radius: 8px;
+  border-radius: var(--radius);
   border: 1px solid var(--border);
   margin-bottom: 0.4rem;
-  font-size: 0.9rem;
+  font-size: var(--fs-sm);
 }
 
 .round-zero {
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   padding: 1.25rem 1.5rem;
   margin: 1rem 0;
   box-shadow: var(--shadow-sm);
@@ -627,7 +630,7 @@ const round0Members = computed(() => {
   border: none;
   background: transparent;
   color: var(--text-muted);
-  font-size: 0.9rem;
+  font-size: var(--fs-sm);
   font-weight: 500;
   cursor: pointer;
   border-bottom: 2px solid transparent;
@@ -649,11 +652,11 @@ const round0Members = computed(() => {
   background: var(--surface-2);
   white-space: pre-wrap;
   font-family: -apple-system, BlinkMacSystemFont, sans-serif;
-  font-size: 0.94rem;
+  font-size: var(--fs-base);
   line-height: 1.65;
   padding: 1rem 1.25rem;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius);
 }
 
 .debate-header {
@@ -666,11 +669,11 @@ const round0Members = computed(() => {
 .debate-header h3 { margin: 0; }
 
 .show-real-toggle {
-  font-size: 0.85rem;
+  font-size: var(--fs-sm);
   padding: 0.35rem 0.85rem;
   background: var(--surface);
   border: 1px solid var(--border-strong);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   color: var(--text-muted);
   cursor: pointer;
 }

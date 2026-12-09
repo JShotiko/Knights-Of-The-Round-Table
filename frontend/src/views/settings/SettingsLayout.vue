@@ -42,7 +42,7 @@ onMounted(() => { if (!store.data) store.refresh() })
   border-bottom: 2px solid transparent;
   color: var(--text-muted);
   text-decoration: none;
-  font-size: 0.95rem;
+  font-size: var(--fs-base);
   font-weight: 500;
   margin-bottom: -1px;
   transition: color 0.15s ease, border-color 0.15s ease;
@@ -60,7 +60,7 @@ onMounted(() => { if (!store.data) store.refresh() })
   background: var(--surface);
   border: 1px solid var(--border);
   border-top: none;
-  border-radius: 0 0 12px 12px;
+  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
   padding: 1.75rem;
   box-shadow: var(--shadow-sm);
   min-height: 400px;
@@ -71,6 +71,6 @@ onMounted(() => { if (!store.data) store.refresh() })
   background: var(--danger-soft);
   color: var(--danger);
   border: 1px solid var(--danger);
-  border-radius: 8px;
+  border-radius: var(--radius);
 }
 </style>

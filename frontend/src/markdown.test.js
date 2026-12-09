@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { renderMarkdown } from './markdown'
+import { renderMarkdown, toPlainText } from './markdown'
 
 describe('renderMarkdown', () => {
   it('renders bold and lists', () => {
@@ -20,5 +20,20 @@ describe('renderMarkdown', () => {
 
   it('drops javascript: links', () => {
     expect(renderMarkdown('[x](javascript:alert(1))')).not.toContain('href="javascript:')
+  })
+})
+
+describe('toPlainText', () => {
+  it('strips emphasis, headings, list markers and fenced blocks', () => {
+    const src = '## Verdict\n**Reasoning:** pick `Rust`\n- fast\n1. safe\n```json\n{"a":1}\n```'
+    expect(toPlainText(src)).toBe('Verdict Reasoning: pick Rust fast safe')
+  })
+
+  it('keeps link text and leaves snake_case alone', () => {
+    expect(toPlainText('see [the docs](https://x.y) for my_var')).toBe('see the docs for my_var')
+  })
+
+  it('handles empty input', () => {
+    expect(toPlainText('')).toBe('')
   })
 })

@@ -16,7 +16,7 @@ onBeforeUnmount(() => document.removeEventListener('click', onDocClick))
 
 <template>
   <span class="info" ref="root">
-    <button type="button" class="info-btn" @click.stop="open = !open">?</button>
+    <button type="button" class="info-btn" aria-label="More information" :aria-expanded="open" @click.stop="open = !open">?</button>
     <transition name="popover">
       <div v-if="open" class="info-popover">
         <slot />
@@ -39,12 +39,15 @@ onBeforeUnmount(() => document.removeEventListener('click', onDocClick))
   border: 1px solid var(--border-strong);
   background: var(--surface-2);
   color: var(--text-muted);
-  font-size: 0.7rem;
+  font-size: var(--fs-xs);
   font-weight: 700;
   font-family: inherit;
   cursor: pointer;
   line-height: 1;
+  position: relative;
 }
+/* The circle stays small; the tap area is ~34px so it works under a thumb. */
+.info-btn::after { content: ''; position: absolute; inset: -0.6rem; }
 
 .info-btn:hover {
   background: var(--primary-soft);
@@ -60,9 +63,9 @@ onBeforeUnmount(() => document.removeEventListener('click', onDocClick))
   background: var(--surface);
   color: var(--text);
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius);
   padding: 0.75rem 0.85rem;
-  font-size: 0.85rem;
+  font-size: var(--fs-sm);
   font-weight: 400;
   line-height: 1.5;
   box-shadow: var(--shadow-lg);

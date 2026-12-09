@@ -172,17 +172,21 @@ function resetTemplate() {
 </template>
 
 <style scoped>
-.council label { display: block; margin: 0.85rem 0 0.4rem; }
+/* Label text + "?" on one line, the control on its own line below, so every
+   field starts at the same x regardless of label length. */
+.council > label { display: block; margin: 1rem 0 0; }
+.council > label > input,
+.council > label > select { display: block; margin-top: 0.4rem; }
+.council > label > select { width: 16rem; max-width: 100%; }
+.council > label > input[type="number"] { width: 9rem; }
 .council label.inline { display: inline-flex; align-items: center; margin: 0.4rem 1rem 0.4rem 0; }
-.council input[type="number"] { width: 9rem; }
-.council select { width: 16rem; }
 
 .advanced, .budgets {
   margin-top: 1.25rem;
   padding: 1rem;
   background: var(--surface-2);
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius);
 }
 
 .budgets legend { font-weight: 600; padding: 0 0.4rem; }
@@ -192,8 +196,8 @@ function resetTemplate() {
 .advanced textarea { margin: 0.5rem 0; }
 
 .actions { margin-top: 1.5rem; display: flex; gap: 0.75rem; align-items: center; }
-.saved-flash { color: var(--success); font-size: 0.9rem; }
-.save-error { color: var(--danger); font-size: 0.9rem; }
-.meta.hint { margin: 0.4rem 0 0; font-size: 0.82rem; color: var(--text-muted); }
-.meta.hint code { font-size: 0.78rem; }
+.saved-flash { color: var(--success); font-size: var(--fs-sm); }
+.save-error { color: var(--danger); font-size: var(--fs-sm); }
+.meta.hint { margin: 0.4rem 0 0; font-size: var(--fs-sm); color: var(--text-muted); }
+.meta.hint code { font-size: var(--fs-xs); }
 </style>

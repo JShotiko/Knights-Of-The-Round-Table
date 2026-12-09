@@ -129,7 +129,7 @@ async function test(family) {
 }
 
 .keys th {
-  font-size: 0.74rem;
+  font-size: var(--fs-xs);
   text-transform: uppercase;
   letter-spacing: 0.06em;
   color: var(--text-muted);
@@ -148,11 +148,11 @@ async function test(family) {
 .keys input[type="password"] {
   width: 22rem;
   font-family: "SF Mono", Monaco, monospace;
-  font-size: 0.85rem;
+  font-size: var(--fs-sm);
 }
 
-.masked { font-size: 0.82rem; color: var(--text-muted); }
-.test-btn { font-size: 0.85rem; padding: 0.3rem 0.7rem; min-width: 4.5rem; }
-.saved-flash { color: var(--success); font-size: 0.9rem; margin-left: 0.5rem; }
-.save-error { color: var(--danger); font-size: 0.9rem; margin-left: 0.5rem; }
+.masked { font-size: var(--fs-sm); color: var(--text-muted); }
+.test-btn { font-size: var(--fs-sm); padding: 0.3rem 0.7rem; min-width: 4.5rem; }
+.saved-flash { color: var(--success); font-size: var(--fs-sm); margin-left: 0.5rem; }
+.save-error { color: var(--danger); font-size: var(--fs-sm); margin-left: 0.5rem; }
 </style>

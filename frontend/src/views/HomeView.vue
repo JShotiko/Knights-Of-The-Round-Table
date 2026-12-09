@@ -242,14 +242,14 @@ async function onSubmit() {
               <tr v-for="(row, idx) in memberRows" :key="idx">
                 <td class="col-num">m{{ idx + 1 }}</td>
                 <td>
-                  <select v-model="row.model">
+                  <select v-model="row.model" :aria-label="`Model for member m${idx + 1}`">
                     <option v-for="m in models" :key="m.name" :value="m.name">
                       {{ m.name }}
                     </option>
                   </select>
                 </td>
                 <td>
-                  <select v-model="row.role">
+                  <select v-model="row.role" :aria-label="`Role for member m${idx + 1}`">
                     <option value="default">default</option>
                     <option value="skeptic">skeptic</option>
                     <option value="advocate">advocate</option>
@@ -260,6 +260,7 @@ async function onSubmit() {
                   <input
                     type="number"
                     v-model="row.temp"
+                    :aria-label="`Temperature for member m${idx + 1}`"
                     step="0.1"
                     min="0"
                     max="2"
@@ -272,7 +273,7 @@ async function onSubmit() {
                     class="row-remove"
                     :disabled="memberRows.length <= 1"
                     @click="removeMember(idx)"
-                    aria-label="Remove member"
+                    :aria-label="`Remove member m${idx + 1}`"
                   >×</button>
                 </td>
               </tr>
@@ -288,8 +289,8 @@ async function onSubmit() {
         </div>
       </fieldset>
 
-      <fieldset>
-        <legend>Council options</legend>
+      <fieldset class="options">
+        <legend>Options</legend>
         <label>
           <input type="checkbox" v-model="devilsAdvocate" />
           Devil's advocate
@@ -298,46 +299,48 @@ async function onSubmit() {
             consensus check. Helps prevent groupthink.
           </InfoButton>
         </label>
-      </fieldset>
 
-      <fieldset>
-        <legend>
-          Files
-          <InfoButton>
-            Optional. PDFs, images (jpg/png), and text/markdown files are supported.
-            Up to 100 MB per file, 400 MB total.
-          </InfoButton>
-        </legend>
-        <input
-          type="file"
-          multiple
-          accept=".pdf,.png,.jpg,.jpeg,.txt,.md,.docx,.html,.htm"
-          @change="onFilesChange"
-        />
-        <p class="form-meter">
-          <span v-if="files.length === 0">No files attached</span>
-          <span v-else><strong>{{ files.length }}</strong> file{{ files.length === 1 ? '' : 's' }} attached</span>
-        </p>
-      </fieldset>
+        <div class="option-block">
+          <span class="option-label">
+            Files
+            <InfoButton>
+              Optional. PDFs, images (jpg/png), and text/markdown files are supported.
+              Up to 100 MB per file, 400 MB total.
+            </InfoButton>
+          </span>
+          <input
+            type="file"
+            multiple
+            aria-label="Attach files"
+            accept=".pdf,.png,.jpg,.jpeg,.txt,.md,.docx,.html,.htm"
+            @change="onFilesChange"
+          />
+          <p v-if="files.length > 0" class="form-meter">
+            <strong>{{ files.length }}</strong> file{{ files.length === 1 ? '' : 's' }} attached
+          </p>
+        </div>
 
-      <fieldset>
-        <legend>
-          File mode
-          <InfoButton>
-            <strong>Normalize:</strong> PDFs are extracted to text + page images locally; every LLM sees
-            the exact same input.<br /><br />
-            <strong>Native passthrough:</strong> each LLM receives the original PDF if its API supports
-            it (Claude, Gemini); OpenAI/Grok skip native PDFs.
-          </InfoButton>
-        </legend>
-        <label>
-          <input type="radio" v-model="normalizeMode" value="normalize" />
-          Normalize (fair comparison)
-        </label>
-        <label>
-          <input type="radio" v-model="normalizeMode" value="native" />
-          Native passthrough
-        </label>
+        <!-- File mode only changes how attachments are sent, so it appears
+             once there is an attachment. -->
+        <div v-if="files.length > 0" class="option-block" role="radiogroup" aria-label="File mode">
+          <span class="option-label">
+            File mode
+            <InfoButton>
+              <strong>Normalize:</strong> PDFs are extracted to text + page images locally; every LLM sees
+              the exact same input.<br /><br />
+              <strong>Native passthrough:</strong> each LLM receives the original PDF if its API supports
+              it (Claude, Gemini); OpenAI/Grok skip native PDFs.
+            </InfoButton>
+          </span>
+          <label>
+            <input type="radio" v-model="normalizeMode" value="normalize" />
+            Normalize (fair comparison)
+          </label>
+          <label>
+            <input type="radio" v-model="normalizeMode" value="native" />
+            Native passthrough
+          </label>
+        </div>
       </fieldset>
 
       <details class="advanced-overrides">
@@ -427,8 +430,8 @@ async function onSubmit() {
         <p v-if="overrideError" class="override-error">⚠ {{ overrideError }}</p>
       </details>
 
-      <button type="submit" :disabled="!canSubmit">
-        <span v-if="submitting">Convening...</span>
+      <button type="submit" class="convene" :disabled="!canSubmit">
+        <span v-if="submitting">Convening…</span>
         <span v-else>Convene the council</span>
       </button>
       <div v-if="submitError" class="error-banner" role="alert">{{ submitError }}</div>
@@ -442,7 +445,7 @@ async function onSubmit() {
   background: var(--danger-soft);
   color: var(--danger);
   border: 1px solid var(--danger);
-  border-radius: 8px;
+  border-radius: var(--radius);
   margin: 1rem 0;
 }
 
@@ -459,7 +462,7 @@ fieldset { min-width: 0; }
 
 .members-table th {
   text-align: left;
-  font-size: 0.74rem;
+  font-size: var(--fs-xs);
   text-transform: uppercase;
   letter-spacing: 0.06em;
   color: var(--text-muted);
@@ -479,7 +482,7 @@ fieldset { min-width: 0; }
 .col-num {
   width: 3rem;
   font-family: "SF Mono", Monaco, monospace;
-  font-size: 0.85rem;
+  font-size: var(--fs-sm);
   color: var(--text-muted);
   font-weight: 500;
 }
@@ -487,14 +490,14 @@ fieldset { min-width: 0; }
 .col-action { width: 3rem; text-align: right; }
 
 .row-remove {
-  width: 1.9rem;
-  height: 1.9rem;
+  width: 2.25rem;
+  height: 2.25rem;
   padding: 0;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: transparent;
   border: 1px solid transparent;
   color: var(--text-faint);
-  font-size: 1.2rem;
+  font-size: var(--fs-md);
   line-height: 1;
   cursor: pointer;
 }
@@ -524,8 +527,8 @@ fieldset { min-width: 0; }
   background: var(--surface-2);
   color: var(--primary);
   border: 1px dashed var(--primary);
-  border-radius: 8px;
-  font-size: 0.9rem;
+  border-radius: var(--radius);
+  font-size: var(--fs-sm);
   font-weight: 500;
 }
 
@@ -534,7 +537,7 @@ fieldset { min-width: 0; }
   border-style: solid;
 }
 
-.form-meter { font-size: 0.85rem; color: var(--text-muted); }
+.form-meter { font-size: var(--fs-sm); color: var(--text-muted); }
 .form-meter strong { color: var(--text); }
 
 /* ---- Roles help expandable ---- */
@@ -543,13 +546,14 @@ fieldset { min-width: 0; }
   padding: 0.6rem 0.85rem;
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius);
 }
 
 .roles-help summary {
+  min-height: 2rem;
   cursor: pointer;
   font-weight: 600;
-  font-size: 0.9rem;
+  font-size: var(--fs-sm);
   color: var(--primary);
   list-style: none;
   display: flex;
@@ -560,7 +564,7 @@ fieldset { min-width: 0; }
 .roles-help summary::before {
   content: '▸';
   display: inline-block;
-  font-size: 0.7rem;
+  font-size: var(--fs-xs);
   transition: transform 0.15s ease;
 }
 
@@ -580,14 +584,14 @@ fieldset { min-width: 0; }
 .roles-list dd {
   margin: 0.3rem 0 0;
   padding: 0;
-  font-size: 0.9rem;
+  font-size: var(--fs-sm);
   line-height: 1.55;
 }
 
 .roles-list dd em {
   display: block;
   font-style: normal;
-  font-size: 0.8rem;
+  font-size: var(--fs-sm);
   color: var(--text-faint);
   text-transform: uppercase;
   letter-spacing: 0.05em;
@@ -610,18 +614,18 @@ fieldset { min-width: 0; }
   padding: 0.55rem 0.85rem;
   background: var(--surface-2);
   border-left: 3px solid var(--primary);
-  border-radius: 0 6px 6px 0;
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
   font-style: italic;
   color: var(--text);
-  font-size: 0.9rem;
+  font-size: var(--fs-sm);
 }
 
 .role-pill {
   display: inline-flex;
   align-items: center;
   padding: 0.18rem 0.6rem;
-  border-radius: 999px;
-  font-size: 0.78rem;
+  border-radius: var(--radius-pill);
+  font-size: var(--fs-xs);
   font-weight: 600;
   letter-spacing: 0.01em;
 }
@@ -636,19 +640,19 @@ fieldset { min-width: 0; }
   padding: 0.9rem 1.1rem;
   background: var(--surface-2);
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius);
 }
 .advanced-overrides summary {
   cursor: pointer;
   font-weight: 600;
-  font-size: 0.9rem;
+  font-size: var(--fs-sm);
   color: var(--primary);
   user-select: none;
 }
 .advanced-overrides .meta {
   margin: 0.55rem 0 0.85rem;
   color: var(--text-muted);
-  font-size: 0.85rem;
+  font-size: var(--fs-sm);
   line-height: 1.5;
 }
 .overrides-grid {
@@ -663,22 +667,22 @@ fieldset { min-width: 0; }
   display: flex;
   flex-direction: column;
   gap: 0.3rem;
-  font-size: 0.88rem;
+  font-size: var(--fs-sm);
 }
 .overrides-grid input,
 .overrides-grid select {
   font-family: inherit;
-  font-size: 0.9rem;
+  font-size: var(--fs-sm);
   padding: 0.4rem 0.55rem;
   background: var(--surface);
   border: 1px solid var(--border-strong);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   color: var(--text);
 }
 .overrides-grid input::placeholder { color: var(--text-faint); }
 .overrides-grid .meta.hint {
   margin: 0.25rem 0 0;
-  font-size: 0.78rem;
+  font-size: var(--fs-xs);
   color: var(--text-muted);
   font-style: italic;
 }
@@ -687,8 +691,61 @@ fieldset { min-width: 0; }
   padding: 0.55rem 0.75rem;
   background: var(--warning-soft);
   border-left: 3px solid var(--warning);
-  border-radius: 0 6px 6px 0;
-  font-size: 0.88rem;
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  font-size: var(--fs-sm);
   color: var(--text);
+}
+
+.new-council > h2 { margin-top: 0; }
+
+/* One "Options" group instead of three single-purpose fieldsets. */
+.options { display: flex; flex-direction: column; gap: 0.85rem; }
+.options label { margin: 0; }
+.option-block { display: flex; flex-direction: column; gap: 0.4rem; }
+.option-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-weight: 500;
+  font-size: var(--fs-sm);
+}
+.option-block .form-meter { margin: 0; }
+
+/* The one primary action on this screen. */
+.convene {
+  margin-top: 1.25rem;
+  padding: 0.75rem 1.75rem;
+  font-size: var(--fs-md);
+}
+
+@media (max-width: 600px) {
+  /* Each member becomes a two-line block: model across the full width, then
+     role / temperature / remove. No sideways scrolling inside the form. */
+  .members-table-wrap { overflow-x: visible; }
+  .members-table thead { display: none; }
+  .members-table, .members-table tbody { display: block; width: 100%; }
+  .members-table tr {
+    display: grid;
+    grid-template-columns: 2rem minmax(0, 1fr) 4.5rem 2.5rem;
+    grid-template-areas:
+      "num  model model model"
+      "role role  temp  action";
+    gap: 0.5rem;
+    align-items: center;
+    padding: 0.65rem 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .members-table tr:last-child { border-bottom: none; }
+  .members-table td { display: block; padding: 0; border: 0; }
+  .members-table td:nth-child(1) { grid-area: num; }
+  .members-table td:nth-child(2) { grid-area: model; }
+  .members-table td:nth-child(3) { grid-area: role; }
+  .members-table td:nth-child(4) { grid-area: temp; }
+  .members-table td:nth-child(5) { grid-area: action; }
+  .members-table select { min-width: 0; min-height: 2.25rem; }
+  .members-table input[type="number"] { width: 100%; min-height: 2.25rem; }
+  .new-council { padding: 1rem; }
+  .new-council fieldset { padding: 0.75rem; }
+  .convene { width: 100%; }
 }
 </style>

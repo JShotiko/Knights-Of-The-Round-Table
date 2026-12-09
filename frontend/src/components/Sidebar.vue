@@ -37,7 +37,7 @@ async function deleteSession(sid, title) {
   <aside class="sidebar" :class="{ 'is-collapsed': collapsed }">
     <div class="sidebar-head">
       <RouterLink class="sidebar-new" to="/" @click="store.refresh()">+ New council</RouterLink>
-      <button type="button" class="sidebar-collapse" @click="$emit('toggle')" aria-label="Toggle sidebar">
+      <button type="button" class="sidebar-collapse" @click="$emit('toggle')" aria-label="Session list" :aria-expanded="!collapsed">
         <span v-if="!collapsed">‹</span>
         <span v-else>›</span>
       </button>
@@ -94,13 +94,14 @@ async function deleteSession(sid, title) {
   flex-direction: column;
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   padding: 0.85rem;
   box-shadow: var(--shadow-sm);
   overflow: hidden;
 }
 
 .sidebar.is-collapsed { width: auto; }
+.sidebar.is-collapsed .sidebar-head { margin-bottom: 0; }
 
 .sidebar-head { display: flex; gap: 0.5rem; align-items: center; margin-bottom: 0.75rem; }
 
@@ -110,27 +111,29 @@ async function deleteSession(sid, title) {
   align-items: center;
   justify-content: center;
   padding: 0.55rem 1rem;
-  background: var(--primary);
-  color: var(--primary-on);
-  border-radius: 8px;
+  /* Tonal, not solid: on Home the solid primary is "Convene the council". */
+  background: var(--primary-soft);
+  color: var(--primary);
+  border: 1px solid var(--primary-soft);
+  border-radius: var(--radius);
   font-weight: 600;
-  font-size: 0.92rem;
+  font-size: var(--fs-sm);
   text-decoration: none;
-  transition: background-color 0.15s ease;
+  transition: border-color 0.15s ease;
 }
 
-.sidebar-new:hover { background: var(--primary-hover); }
+.sidebar-new:hover { border-color: var(--primary); text-decoration: none; }
 
 .sidebar-collapse {
   width: 2.2rem;
   height: 2.2rem;
   padding: 0;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: var(--surface-2);
   border: 1px solid var(--border);
   color: var(--text-muted);
   cursor: pointer;
-  font-size: 1rem;
+  font-size: var(--fs-base);
   line-height: 1;
 }
 
@@ -139,10 +142,10 @@ async function deleteSession(sid, title) {
 .sidebar-search { margin-bottom: 0.5rem; }
 .sidebar-search input[type="search"] {
   width: 100%;
-  font-size: 0.9rem;
+  font-size: var(--fs-sm);
   padding: 0.5rem 0.7rem;
   border: 1px solid var(--border-strong);
-  border-radius: 8px;
+  border-radius: var(--radius);
   background: var(--surface);
   color: var(--text);
 }
@@ -162,6 +165,7 @@ async function deleteSession(sid, title) {
 .sidebar-sessions ul { list-style: none; padding: 0; margin: 0; }
 .sidebar-sessions li { margin-bottom: 0.15rem; }
 .sidebar-session-li { position: relative; }
+.sidebar-session-li .sidebar-session-delete::after { content: ''; position: absolute; inset: -0.35rem; }
 .sidebar-session-li .sidebar-session-delete {
   position: absolute;
   top: 0.45rem;
@@ -172,8 +176,8 @@ async function deleteSession(sid, title) {
   background: transparent;
   color: var(--text-faint);
   cursor: pointer;
-  border-radius: 4px;
-  font-size: 1rem;
+  border-radius: var(--radius-sm);
+  font-size: var(--fs-base);
   line-height: 1;
   opacity: 0;
   transition: opacity 0.1s ease, background-color 0.1s ease, color 0.1s ease;
@@ -186,7 +190,7 @@ async function deleteSession(sid, title) {
   flex-direction: column;
   gap: 0.15rem;
   padding: 0.55rem 0.7rem;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   color: var(--text);
   transition: background-color 0.1s ease;
 }
@@ -196,7 +200,7 @@ async function deleteSession(sid, title) {
 .sidebar-session-row.active { background: var(--primary-soft); color: var(--primary); }
 
 .sidebar-session-title {
-  font-size: 0.9rem;
+  font-size: var(--fs-sm);
   font-weight: 500;
   white-space: nowrap;
   overflow: hidden;
@@ -204,31 +208,17 @@ async function deleteSession(sid, title) {
 }
 
 .sidebar-session-meta {
-  font-size: 0.75rem;
+  font-size: var(--fs-xs);
   color: var(--text-faint);
   display: flex;
   align-items: center;
   gap: 0.3rem;
 }
 
-.status-pill {
-  display: inline-flex;
-  align-items: center;
-  padding: 0.05rem 0.45rem;
-  border-radius: 999px;
-  font-size: 0.7rem;
-  font-weight: 600;
-  background: var(--surface-3);
-  color: var(--text-muted);
-}
-
-.status-consensus { background: var(--success-soft); color: var(--success); }
-.status-running { background: var(--primary-soft); color: var(--primary); }
-.status-failed, .status-cancelled { background: var(--danger-soft); color: var(--danger); }
-.status-stagnated, .status-capped { background: var(--warning-soft); color: var(--warning); }
+.status-pill { padding: 0.05rem 0.45rem; } /* compact size; colors live in style.css */
 
 .sidebar-empty {
-  font-size: 0.85rem;
+  font-size: var(--fs-sm);
   color: var(--text-faint);
   font-style: italic;
   text-align: center;

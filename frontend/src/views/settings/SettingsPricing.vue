@@ -96,7 +96,7 @@ async function save() {
 }
 
 .pricing th {
-  font-size: 0.74rem;
+  font-size: var(--fs-xs);
   text-transform: uppercase;
   letter-spacing: 0.06em;
   color: var(--text-muted);
@@ -115,6 +115,6 @@ async function save() {
 .pricing input[type="number"] { width: 8rem; }
 
 .actions { display: flex; gap: 0.75rem; align-items: center; }
-.saved-flash { color: var(--success); font-size: 0.9rem; }
-.save-error { color: var(--danger); font-size: 0.9rem; }
+.saved-flash { color: var(--success); font-size: var(--fs-sm); }
+.save-error { color: var(--danger); font-size: var(--fs-sm); }
 </style>

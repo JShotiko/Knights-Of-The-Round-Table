@@ -78,7 +78,7 @@ const progressLabel = computed(() => {
 .vision-panel {
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius-lg);
   padding: 1rem 1.25rem;
   margin: 1rem 0;
   box-shadow: var(--shadow-sm);
@@ -94,15 +94,15 @@ const progressLabel = computed(() => {
 
 .badge.live {
   background: var(--primary-soft); color: var(--primary);
-  padding: 0.05rem 0.45rem; border-radius: 999px;
-  font-size: 0.66rem; font-weight: 600; text-transform: uppercase;
+  padding: 0.05rem 0.45rem; border-radius: var(--radius-pill);
+  font-size: var(--fs-xs); font-weight: 600; text-transform: uppercase;
   letter-spacing: 0.06em;
   animation: pulse 1.4s ease-in-out infinite;
 }
 @keyframes pulse { 50% { opacity: 0.55; } }
 
-.meta { color: var(--text-muted); font-size: 0.85rem; }
-.meta code { background: transparent; padding: 0; font-size: 0.82rem; }
+.meta { color: var(--text-muted); font-size: var(--fs-sm); }
+.meta code { background: transparent; padding: 0; font-size: var(--fs-sm); }
 
 .image-row {
   border-top: 1px solid var(--border);
@@ -114,12 +114,12 @@ const progressLabel = computed(() => {
   display: flex;
   align-items: center;
   gap: 0.55rem;
-  font-size: 0.9rem;
+  font-size: var(--fs-sm);
   list-style: none;
 }
 .image-row summary::-webkit-details-marker { display: none; }
 .image-row .source { font-weight: 600; color: var(--text); }
-.image-row .hint { color: var(--text-muted); font-size: 0.78rem; }
+.image-row .hint { color: var(--text-muted); font-size: var(--fs-xs); }
 
 .status-dot {
   width: 8px; height: 8px; border-radius: 50%;
@@ -137,8 +137,8 @@ const progressLabel = computed(() => {
   margin: 0.55rem 0 0;
   padding: 0.65rem 0.85rem;
   background: var(--surface-2);
-  border-radius: 8px;
-  font-size: 0.9rem;
+  border-radius: var(--radius);
+  font-size: var(--fs-sm);
   line-height: 1.55;
   white-space: pre-wrap;
   color: var(--text);

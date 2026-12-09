@@ -14,9 +14,17 @@ const sidebarCollapsed = ref(window.matchMedia('(max-width: 900px)').matches)
     <h1><router-link to="/">Knights of the Round Table</router-link></h1>
     <nav class="topbar-nav">
       <router-link to="/settings">Settings</router-link>
-      <button class="theme-toggle" @click="toggle" :aria-label="`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`">
-        <span v-if="theme === 'dark'">☀</span>
-        <span v-else>☾</span>
+      <button type="button" class="theme-toggle" @click="toggle" :aria-label="`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`">
+        <!-- SVG, not ☀/☾ text glyphs: those render differently on every OS. -->
+        <svg v-if="theme === 'dark'" viewBox="0 0 24 24" width="16" height="16" fill="none"
+             stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="4" />
+          <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41" />
+        </svg>
+        <svg v-else viewBox="0 0 24 24" width="16" height="16" fill="none"
+             stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+        </svg>
       </button>
     </nav>
   </header>
@@ -53,7 +61,7 @@ const sidebarCollapsed = ref(window.matchMedia('(max-width: 900px)').matches)
 
 .topbar h1 {
   margin: 0;
-  font-size: 1.4rem;
+  font-size: var(--fs-lg);
   font-weight: 700;
   letter-spacing: -0.01em;
 }
@@ -73,14 +81,14 @@ const sidebarCollapsed = ref(window.matchMedia('(max-width: 900px)').matches)
   display: inline-flex;
   align-items: center;
   padding: 0.45rem 0.9rem;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: var(--surface);
   border: 1px solid var(--border);
   color: var(--text-muted);
-  font-size: 0.9rem;
+  font-size: var(--fs-sm);
   font-weight: 500;
   text-decoration: none;
-  transition: all 0.15s ease;
+  transition: color 0.15s ease, background-color 0.15s ease, border-color 0.15s ease;
 }
 
 .topbar-nav :deep(a:hover),
@@ -91,15 +99,18 @@ const sidebarCollapsed = ref(window.matchMedia('(max-width: 900px)').matches)
 }
 
 .theme-toggle {
-  width: 2.2rem;
-  height: 2.2rem;
+  width: 2.25rem;
+  height: 2.25rem;
   padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   border-radius: 50%;
   background: var(--surface);
   border: 1px solid var(--border);
   color: var(--text);
   cursor: pointer;
-  font-size: 1rem;
+  font-size: var(--fs-base);
 }
 
 .theme-toggle:hover {
@@ -124,5 +135,11 @@ const sidebarCollapsed = ref(window.matchMedia('(max-width: 900px)').matches)
 
 @media (max-width: 900px) {
   .app-shell { flex-direction: column; align-items: stretch; }
+}
+
+@media (max-width: 600px) {
+  /* One-line logo so the question and answer start higher on a phone. */
+  .topbar { padding-bottom: 0.85rem; margin-bottom: 1rem; gap: 0.75rem; }
+  .topbar h1 { font-size: var(--fs-base); white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 }
 </style>

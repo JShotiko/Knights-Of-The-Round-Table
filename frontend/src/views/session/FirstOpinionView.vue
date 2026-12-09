@@ -51,7 +51,7 @@ const structured = computed(() => parseStructuredOpinion(props.content))
 
 .label {
   display: block;
-  font-size: 0.7rem;
+  font-size: var(--fs-xs);
   font-weight: 600;
   text-transform: uppercase;
   letter-spacing: 0.05em;
@@ -61,7 +61,7 @@ const structured = computed(() => parseStructuredOpinion(props.content))
 
 .position {
   margin: 0;
-  font-size: 1.05rem;
+  font-size: var(--fs-base);
   font-weight: 600;
   color: var(--text);
 }
@@ -77,7 +77,7 @@ const structured = computed(() => parseStructuredOpinion(props.content))
 
 .pros, .cons {
   padding: 0.6rem 0.85rem;
-  border-radius: 8px;
+  border-radius: var(--radius);
   border: 1px solid var(--border);
   background: var(--surface-2);
 }
@@ -87,21 +87,21 @@ const structured = computed(() => parseStructuredOpinion(props.content))
 .pros ul, .cons ul {
   margin: 0;
   padding-left: 1.1rem;
-  font-size: 0.88rem;
+  font-size: var(--fs-sm);
   line-height: 1.5;
   color: var(--text);
 }
 .pros li, .cons li { margin: 0.15rem 0; }
 
 .reasoning .md {
-  font-size: 0.92rem;
+  font-size: var(--fs-sm);
   line-height: 1.55;
   color: var(--text);
 }
 
 .first-opinion-raw {
   padding: 0.5rem 0;
-  font-size: 0.92rem;
+  font-size: var(--fs-sm);
   line-height: 1.55;
   color: var(--text);
 }
