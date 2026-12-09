@@ -1,4 +1,6 @@
 <script setup>
+import { renderMarkdown } from '../../markdown'
+
 defineProps({
   synthesis: { type: Object, default: null },
   liveStream: { type: String, default: '' },
@@ -14,12 +16,12 @@ defineProps({
       <span v-else>Synthesis ({{ stopReason || 'no consensus' }})</span>
     </h3>
 
-    <pre v-if="synthesis" class="synthesis-content">{{ synthesis.content }}</pre>
-    <pre v-else-if="liveStream" class="synthesis-content live">{{ liveStream }}</pre>
+    <div v-if="synthesis" class="synthesis-content md" v-html="renderMarkdown(synthesis.content)"></div>
+    <div v-else-if="liveStream" class="synthesis-content md live" v-html="renderMarkdown(liveStream)"></div>
 
     <div v-if="synthesis && synthesis.dissent_summary" class="minority-view">
       <h4>Minority view</h4>
-      <pre>{{ synthesis.dissent_summary }}</pre>
+      <div class="minority-content md" v-html="renderMarkdown(synthesis.dissent_summary)"></div>
     </div>
 
     <p v-if="synthesis" class="meta">
@@ -44,8 +46,8 @@ defineProps({
 
 .synthesis-content {
   background: var(--surface);
-  white-space: pre-wrap;
-  font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+  border: 1px solid var(--border);
+  border-radius: 8px;
   font-size: 0.95rem;
   line-height: 1.6;
   padding: 1rem 1.25rem;
@@ -63,10 +65,10 @@ defineProps({
 
 .minority-view { margin-top: 1.25rem; padding-top: 1.25rem; border-top: 1px solid var(--border); }
 .minority-view h4 { color: var(--danger); margin-bottom: 0.5rem; text-transform: none; letter-spacing: 0; font-size: 1rem; }
-.minority-view pre {
+.minority-content {
   background: var(--surface);
-  white-space: pre-wrap;
-  font-family: -apple-system, BlinkMacSystemFont, sans-serif;
+  border: 1px solid var(--border);
+  border-radius: 8px;
   font-size: 0.95rem;
   padding: 1rem 1.25rem;
 }

@@ -1,6 +1,7 @@
 <script setup>
 import { computed } from 'vue'
 import { parseStructuredOpinion } from './firstOpinionStructured.ts'
+import { renderMarkdown } from '../../markdown'
 
 const props = defineProps({
   // Raw first-opinion content from the DB. May be the new structured
@@ -33,12 +34,11 @@ const structured = computed(() => parseStructuredOpinion(props.content))
     </div>
     <div v-if="structured.free_text" class="reasoning">
       <span class="label">Reasoning</span>
-      <p>{{ structured.free_text }}</p>
+      <div class="md" v-html="renderMarkdown(structured.free_text)"></div>
     </div>
   </div>
-  <!-- Legacy / unparseable: show raw content in a <pre> so newlines survive
-       but nothing is interpreted as markup. -->
-  <pre v-else class="first-opinion-raw">{{ content || '(no content)' }}</pre>
+  <!-- Legacy / unparseable: render as sanitized Markdown (raw HTML is escaped). -->
+  <div v-else class="first-opinion-raw md" v-html="renderMarkdown(content || '(no content)')"></div>
 </template>
 
 <style scoped>
@@ -93,19 +93,14 @@ const structured = computed(() => parseStructuredOpinion(props.content))
 }
 .pros li, .cons li { margin: 0.15rem 0; }
 
-.reasoning p {
-  margin: 0;
+.reasoning .md {
   font-size: 0.92rem;
   line-height: 1.55;
   color: var(--text);
-  white-space: pre-wrap;
 }
 
 .first-opinion-raw {
-  margin: 0;
   padding: 0.5rem 0;
-  white-space: pre-wrap;
-  font-family: inherit;
   font-size: 0.92rem;
   line-height: 1.55;
   color: var(--text);

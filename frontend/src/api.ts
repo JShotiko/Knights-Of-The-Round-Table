@@ -191,12 +191,26 @@ export interface RunCouncilResponse {
 
 // ---- Internals ----
 
+/** Non-2xx response. `message` is FastAPI's `detail` string when present. */
+export class ApiError extends Error {
+  constructor(message: string, readonly status: number) {
+    super(message)
+  }
+}
+
+async function toApiError(res: Response): Promise<ApiError> {
+  const text = await res.text().catch(() => '')
+  let detail: unknown
+  try { detail = JSON.parse(text)?.detail } catch { /* not JSON — use raw text */ }
+  return new ApiError(
+    typeof detail === 'string' && detail ? detail : `HTTP ${res.status}: ${text || res.statusText}`,
+    res.status,
+  )
+}
+
 async function request<T = unknown>(path: string, options: RequestInit = {}): Promise<T> {
   const res = await fetch(BASE + path, options)
-  if (!res.ok) {
-    const text = await res.text().catch(() => '')
-    throw new Error(`HTTP ${res.status}: ${text || res.statusText}`)
-  }
+  if (!res.ok) throw await toApiError(res)
   const ct = res.headers.get('content-type') || ''
   if (ct.includes('application/json')) return res.json() as Promise<T>
   return (await res.text()) as unknown as T
@@ -219,10 +233,7 @@ export const api = {
 
   runCouncil: async (formData: FormData): Promise<RunCouncilResponse> => {
     const res = await fetch(BASE + '/council/run', { method: 'POST', body: formData })
-    if (!res.ok) {
-      const text = await res.text().catch(() => '')
-      throw new Error(`HTTP ${res.status}: ${text || res.statusText}`)
-    }
+    if (!res.ok) throw await toApiError(res)
     return res.json()
   },
   stopCouncil: (sid: string) => request<{ ok: boolean }>(`/sessions/${sid}/stop`, { method: 'POST' }),

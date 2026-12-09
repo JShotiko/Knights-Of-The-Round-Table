@@ -1,6 +1,8 @@
 <script setup>
 import { computed } from 'vue'
 import { resolveLabels, extractCitedModels } from './labelResolver.ts'
+import { stripJsonBlock } from './firstOpinionStructured.ts'
+import { renderMarkdown } from '../../markdown'
 
 const props = defineProps({
   contribution: { type: Object, required: true },
@@ -19,6 +21,11 @@ const resolvedCitations = computed(() =>
     resolveLabels(c, props.labelMap, props.memberIdToModel)
   )
 )
+// The ```json block duplicates position/dissent/citations shown above.
+const freeTextHtml = computed(() => {
+  const prose = stripJsonBlock(props.contribution.free_text || '')
+  return prose ? renderMarkdown(resolveLabels(prose, props.labelMap, props.memberIdToModel)) : ''
+})
 
 // Which OTHER members this contribution responds to. Pulled from the
 // resolved dissent + citations + free_text so the user can see at a glance
@@ -113,7 +120,7 @@ const mismatchLabel = computed(() => {
       </ul>
     </div>
 
-    <pre v-if="contribution.free_text" class="contrib-text">{{ contribution.free_text }}</pre>
+    <div v-if="freeTextHtml" class="contrib-text md" v-html="freeTextHtml"></div>
   </div>
 </template>
 
@@ -205,11 +212,9 @@ const mismatchLabel = computed(() => {
 .contrib-citations ul { margin: 0.3rem 0 0; padding-left: 1.4rem; }
 
 .contrib-text {
-  white-space: pre-wrap;
   background: var(--surface-2);
   padding: 0.85rem 1rem;
   border-radius: 8px;
-  font-family: -apple-system, BlinkMacSystemFont, sans-serif;
   font-size: 0.93rem;
   line-height: 1.6;
   border: 1px solid var(--border);

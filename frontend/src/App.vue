@@ -5,7 +5,8 @@ import MemoryToast from './views/session/MemoryToast.vue'
 import { useTheme } from './composables/useTheme'
 
 const { theme, toggle } = useTheme()
-const sidebarCollapsed = ref(false)
+// Start collapsed on narrow screens, where the sidebar stacks above the content.
+const sidebarCollapsed = ref(window.matchMedia('(max-width: 900px)').matches)
 </script>
 
 <template>
@@ -25,7 +26,13 @@ const sidebarCollapsed = ref(false)
     <main class="main">
       <router-view v-slot="{ Component }">
         <transition name="fade" mode="out-in">
-          <component :is="Component" />
+          <!-- Keyed wrapper: remounts per session so local state (rerunning, tabs,
+               SSE) never leaks across sessions, while settings sub-tabs share one
+               key. The element root also lets out-in finish for views with a
+               multi-root template (SessionDetailView), which otherwise never leave. -->
+          <div :key="$route.params.id || $route.matched[0]?.path">
+            <component :is="Component" />
+          </div>
         </transition>
       </router-view>
     </main>
@@ -116,6 +123,6 @@ const sidebarCollapsed = ref(false)
 .fade-enter-from, .fade-leave-to { opacity: 0; }
 
 @media (max-width: 900px) {
-  .app-shell { flex-direction: column; }
+  .app-shell { flex-direction: column; align-items: stretch; }
 }
 </style>
