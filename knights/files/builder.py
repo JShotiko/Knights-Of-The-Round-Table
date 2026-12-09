@@ -16,6 +16,9 @@ log = logging.getLogger(__name__)
 DOCX_MIME = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 HTML_MIME = "text/html"
 TEXT_MIMES = {"text/plain", "text/markdown"}
+# Claude rejects requests with more than 100 images; every provider gets the
+# same images, so cap them once here.
+MAX_IMAGES_PER_REQUEST = 100
 
 
 def prepare_inputs(*, session_id: str, db: Database, mode: str) -> PreparedInput:
@@ -76,4 +79,10 @@ def prepare_inputs(*, session_id: str, db: Database, mode: str) -> PreparedInput
                     log.warning("Skipping unreadable DOCX: %s", e)
             elif f.mime == HTML_MIME:
                 out.text_chunks.append(html_to_text(path))
+    if len(out.images) > MAX_IMAGES_PER_REQUEST:
+        log.warning(
+            "Session %s: sending the first %d of %d images to members",
+            session_id, MAX_IMAGES_PER_REQUEST, len(out.images),
+        )
+        del out.images[MAX_IMAGES_PER_REQUEST:]
     return out

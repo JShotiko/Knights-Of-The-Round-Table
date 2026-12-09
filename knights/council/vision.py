@@ -4,7 +4,7 @@ injected into their user prompt.
 
 The same Provider abstraction the debate uses handles image input — we just
 hand it a PreparedInput containing a single image and ask for a detailed
-description. Multiple images per session run in parallel via asyncio.gather.
+description. Up to VISION_CONCURRENCY images are described at a time.
 """
 from __future__ import annotations
 import asyncio
@@ -19,6 +19,10 @@ from knights.storage.settings import Settings
 
 log = logging.getLogger(__name__)
 
+VISION_CONCURRENCY = 4
+# Same budget members get (knights.files.builder.MAX_IMAGES_PER_REQUEST): one
+# paid vision call per image, so it has to stop somewhere.
+MAX_VISION_IMAGES = 100
 
 VISION_SYSTEM_PROMPT = (
     "You are a visual analysis assistant supporting an LLM council debate. "
@@ -81,6 +85,12 @@ def collect_vision_images(*, session_id: str, db: Database, mode: str) -> list[V
                     data=img, mime="image/png",
                     source=f"{f.original_name} · page {i}",
                 ))
+    if len(out) > MAX_VISION_IMAGES:
+        log.warning(
+            "Vision pre-pass for %s: describing the first %d of %d images",
+            session_id, MAX_VISION_IMAGES, len(out),
+        )
+        del out[MAX_VISION_IMAGES:]
     return out
 
 
@@ -177,8 +187,14 @@ async def run_vision_prepass(
     saved VisionSummary rows in input order."""
     if not images:
         return []
+    # Bounded fan-out: a PDF-heavy session must not fire every call at once.
+    limit = asyncio.Semaphore(VISION_CONCURRENCY)
 
     async def describe_and_persist(image: VisionImage) -> VisionSummary:
+        async with limit:
+            return await _describe_and_persist(image)
+
+    async def _describe_and_persist(image: VisionImage) -> VisionSummary:
         if on_image_started is not None:
             on_image_started(image.source)
         try:

@@ -2,6 +2,8 @@ from __future__ import annotations
 import asyncio
 import mimetypes
 import re
+import shutil
+import tempfile
 from pathlib import Path
 from urllib.parse import urlsplit
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
@@ -399,46 +401,8 @@ def build_app(
         form = await request.form()
         roles_dict, temperatures_dict = _parse_member_roles_temps(form, member)
 
-        valid_files: list[tuple[str, str, bytes]] = []
-        used_names: set[str] = set()
-        total_bytes = 0
-        # Read each upload in 1 MB chunks so an oversized file aborts before
-        # being fully buffered. Starlette's UploadFile already streams to a
-        # SpooledTemporaryFile, but accumulating the full payload into memory
-        # only to reject it doubles peak RAM for nothing.
-        CHUNK = 1024 * 1024
-        for upload in files:
-            if not upload.filename:
-                continue
-            buf = bytearray()
-            while True:
-                chunk = await upload.read(CHUNK)
-                if not chunk:
-                    break
-                if len(buf) + len(chunk) > MAX_FILE_BYTES:
-                    raise HTTPException(400, f"File {upload.filename!r} exceeds 100 MB")
-                if total_bytes + len(buf) + len(chunk) > MAX_SESSION_BYTES:
-                    raise HTTPException(400, "Total upload exceeds 400 MB")
-                buf.extend(chunk)
-            if not buf:
-                continue
-            data = bytes(buf)
-            total_bytes += len(data)
-            name = sanitize_filename(upload.filename)
-            unique = name
-            i = 2
-            while unique in used_names:
-                if "." in name:
-                    head, _, tail = name.rpartition(".")
-                    unique = f"{head}-{i}.{tail}"
-                else:
-                    unique = f"{name}-{i}"
-                i += 1
-            used_names.add(unique)
-            valid_files.append((unique, upload.filename, data))
-
-        # Parse + validate optional overrides BEFORE creating the session
-        # row, so a bad override returns 400 without leaving an orphaned row.
+        # Parse + validate optional overrides BEFORE reading uploads or
+        # creating the session row, so a bad override fails fast and cleanly.
         def _opt_int(raw: str, name: str) -> int | None:
             v = (raw or "").strip()
             if not v: return None
@@ -494,35 +458,78 @@ def build_app(
                     f"(enable it in Settings → Models first).",
                 )
 
-        session = Session.new(query=query, enabled_members=member)
-        session.normalize_mode = normalize_mode
-        session.devils_advocate = bool(devils_advocate)
-        session.roles = roles_dict
-        session.temperatures = temperatures_dict
-        # Snapshot the chair at session-create time. Override wins over the
-        # global setting if provided.
-        session.chair_model = chair_o or live.settings.council.chair_model
-        session.max_rounds_override = max_rounds_o
-        session.stagnation_threshold_override = stag_thresh_o
-        session.stagnation_patience_override = stag_patience_o
-        session.vision_model_override = vision_o
-        live.db.create_session(session)
+        # Stream each upload to a staging dir on disk in 1 MB chunks, so a
+        # 400 MB session never sits in RAM and an oversized file aborts early.
+        # The dir is renamed into place once the session row exists.
+        uploads_root = live.data_dir / "uploads"
+        uploads_root.mkdir(parents=True, exist_ok=True)
+        staging = Path(tempfile.mkdtemp(prefix=".staging-", dir=uploads_root))
+        valid_files: list[tuple[str, str, int]] = []  # (stored name, original, bytes)
+        used_names: set[str] = set()  # lowercased: macOS file names ignore case
+        total_bytes = 0
+        CHUNK = 1024 * 1024
+        try:
+            for upload in files:
+                if not upload.filename:
+                    continue
+                name = sanitize_filename(upload.filename)
+                unique = name
+                i = 2
+                while unique.lower() in used_names:
+                    if "." in name:
+                        head, _, tail = name.rpartition(".")
+                        unique = f"{head}-{i}.{tail}"
+                    else:
+                        unique = f"{name}-{i}"
+                    i += 1
+                size = 0
+                with open(staging / unique, "wb") as out:
+                    while chunk := await upload.read(CHUNK):
+                        size += len(chunk)
+                        if size > MAX_FILE_BYTES:
+                            raise HTTPException(400, f"File {upload.filename!r} exceeds 100 MB")
+                        if total_bytes + size > MAX_SESSION_BYTES:
+                            raise HTTPException(400, "Total upload exceeds 400 MB")
+                        await asyncio.to_thread(out.write, chunk)
+                if size == 0:
+                    (staging / unique).unlink()
+                    continue
+                used_names.add(unique.lower())
+                total_bytes += size
+                valid_files.append((unique, upload.filename, size))
 
+            session = Session.new(query=query, enabled_members=member)
+            session.normalize_mode = normalize_mode
+            session.devils_advocate = bool(devils_advocate)
+            session.roles = roles_dict
+            session.temperatures = temperatures_dict
+            # Snapshot the chair at session-create time. Override wins over the
+            # global setting if provided.
+            session.chair_model = chair_o or live.settings.council.chair_model
+            session.max_rounds_override = max_rounds_o
+            session.stagnation_threshold_override = stag_thresh_o
+            session.stagnation_patience_override = stag_patience_o
+            session.vision_model_override = vision_o
+            live.db.create_session(session)
+        except BaseException:
+            shutil.rmtree(staging, ignore_errors=True)
+            raise
+
+        uploads_dir = uploads_root / session.id
         if valid_files:
-            uploads_dir = live.data_dir / "uploads" / session.id
-            uploads_dir.mkdir(parents=True, exist_ok=True)
-            for unique_name, original, data in valid_files:
-                path = uploads_dir / unique_name
-                path.write_bytes(data)
-                mime, _ = mimetypes.guess_type(unique_name)
-                live.db.save_session_file(SessionFile(
-                    session_id=session.id,
-                    filename=unique_name,
-                    original_name=original,
-                    mime=mime or "application/octet-stream",
-                    size_bytes=len(data),
-                    path=str(path),
-                ))
+            staging.rename(uploads_dir)
+        else:
+            staging.rmdir()
+        for unique_name, original, size in valid_files:
+            mime, _ = mimetypes.guess_type(unique_name)
+            live.db.save_session_file(SessionFile(
+                session_id=session.id,
+                filename=unique_name,
+                original_name=original,
+                mime=mime or "application/octet-stream",
+                size_bytes=size,
+                path=str(uploads_dir / unique_name),
+            ))
 
         runner.register_bus(session.id)
         task = asyncio.create_task(runner.run_session(
@@ -1185,7 +1192,7 @@ def build_app(
             for sf in old_files:
                 new_path = new_uploads / sf.filename
                 try:
-                    new_path.write_bytes(Path(sf.path).read_bytes())
+                    await asyncio.to_thread(shutil.copyfile, sf.path, new_path)
                 except FileNotFoundError:
                     # Original was already deleted on disk; skip — the row
                     # carrying its metadata isn't useful without the bytes.
