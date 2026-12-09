@@ -42,4 +42,11 @@ describe('formatFirstOpinion', () => {
     )?.[0]
     expect(firstNoun).toBe('Rust')
   })
+
+  it('does not double the label when the reasoning already starts with one', () => {
+    const raw = '```json\n{"position": "Rust"}\n```\n\n**Reasoning:** Rust is fast.'
+    const out = formatFirstOpinion(raw)
+    expect(out).toContain('**Reasoning:** Rust is fast.')
+    expect(out).not.toContain('Reasoning: **Reasoning:**')
+  })
 })

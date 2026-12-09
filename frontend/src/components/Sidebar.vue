@@ -1,6 +1,6 @@
 <script setup>
 import { formatShortDateTime } from '../format'
-import { onMounted, ref } from 'vue'
+import { onMounted, onBeforeUnmount, ref } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import { useSessionsStore } from '../stores/sessions'
 import { api } from '../api'
@@ -16,6 +16,21 @@ const searchInput = ref('')
 onMounted(() => {
   store.refresh()
 })
+
+// macOS hides scrollbars, so fade the list's bottom edge while rows remain below.
+const moreBelow = ref(false)
+let listEl = null
+function updateMore() {
+  moreBelow.value = !!listEl && listEl.scrollTop + listEl.clientHeight < listEl.scrollHeight - 1
+}
+const resizeObs = new ResizeObserver(updateMore)
+function setList(el) {
+  if (listEl) resizeObs.unobserve(listEl)
+  listEl = el
+  if (el) { resizeObs.observe(el); if (el.firstElementChild) resizeObs.observe(el.firstElementChild) }
+  updateMore()
+}
+onBeforeUnmount(() => resizeObs.disconnect())
 
 function onSearch() {
   store.setQuery(searchInput.value)
@@ -38,9 +53,16 @@ async function deleteSession(sid, title) {
   <aside class="sidebar" :class="{ 'is-collapsed': collapsed }">
     <div class="sidebar-head">
       <RouterLink class="sidebar-new" to="/" @click="store.refresh()">+ New council</RouterLink>
-      <button type="button" class="sidebar-collapse" @click="$emit('toggle')" aria-label="Session list" :aria-expanded="!collapsed">
-        <span v-if="!collapsed">‹</span>
-        <span v-else>›</span>
+      <button
+        type="button"
+        class="sidebar-collapse"
+        :class="{ labeled: collapsed }"
+        @click="$emit('toggle')"
+        aria-label="Session history"
+        :aria-expanded="!collapsed"
+      >
+        <span v-if="!collapsed" aria-hidden="true">‹</span>
+        <span v-else aria-hidden="true">History ›</span>
       </button>
     </div>
 
@@ -54,7 +76,7 @@ async function deleteSession(sid, title) {
         />
       </form>
 
-      <nav class="sidebar-sessions">
+      <nav :ref="setList" class="sidebar-sessions" :class="{ 'more-below': moreBelow }" @scroll.passive="updateMore">
         <p v-if="store.loading && store.list.length === 0" class="sidebar-empty">Loading...</p>
         <p v-else-if="store.list.length === 0" class="sidebar-empty">
           {{ store.query ? `No matches for "${store.query}"` : 'No sessions yet.' }}
@@ -162,6 +184,10 @@ async function deleteSession(sid, title) {
   flex: 1;
   min-height: 0;
 }
+.sidebar-sessions.more-below {
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 2.5rem), transparent);
+}
+.sidebar-collapse.labeled { width: auto; padding: 0 0.65rem; font-size: var(--fs-sm); white-space: nowrap; }
 
 .sidebar-sessions ul { list-style: none; padding: 0; margin: 0; }
 .sidebar-sessions li { margin-bottom: 0.15rem; }

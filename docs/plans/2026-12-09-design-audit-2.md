@@ -130,3 +130,17 @@ FLAGGED FOR BUILD AGENT (not design)
   Enter the provider's current price.
 - Spend caps are still edited under Settings → Council and only shown under Spend (open since the first pass).
 ```
+
+## Implemented 2026-12-09 — all 3 phases
+
+Deviations from the notes above:
+- Consensus reasons come from the structured `pros` field, so sessions recorded before that field existed show
+  the answer without reasons (for example the 2026-05-25 Rust session).
+- The file input keeps its existing styled control; only "+ Add member" changed (dashed → standard button).
+- A contribution's long-form reasoning keeps its subtle panel: it is the one remaining inner surface, kept on
+  purpose for multi-paragraph text.
+- The collapsed sidebar shows "History ›" at every width, not only on phones.
+
+Measured after: phone session answer card at 633px (was 732) with its first line on the first screen; "changed"
+badge in dark theme 11.08:1 (was 1.81); trajectory with 3 rounds opens scrolled to the latest round; failed
+session shows one deduplicated error (was the same message twice in the meta line).

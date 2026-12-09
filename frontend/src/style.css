@@ -382,3 +382,9 @@ pre {
 
 .spinner { display: inline-block; animation: spin 1s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
+
+/* Keyboard focus looks the same everywhere (inputs already use --focus-ring). */
+:where(button, a, summary, [role="tab"]):focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
