@@ -226,3 +226,18 @@ def test_add_model_accepts_typical_names(client_with_state) -> None:
             json={"name": good, "provider": "anthropic"},
         )
         assert r.status_code == 200, f"name={good!r} should be accepted"
+
+
+@pytest.mark.parametrize("encoded", ["deepseek%2Fdeepseek-chat%3Afree", "deepseek/deepseek-chat:free"])
+def test_slash_model_names_can_be_toggled_and_deleted(client_with_state, encoded) -> None:
+    """OpenRouter ids contain '/'. The SPA sends encodeURIComponent(name);
+    the server decodes %2F before routing, so `{name}` routes 404'd."""
+    client, _, _ = client_with_state
+    name = "deepseek/deepseek-chat:free"
+    assert client.post("/api/v1/settings/models",
+                       json={"name": name, "provider": "openrouter"}).status_code == 200
+    assert client.post(f"/api/v1/settings/models/{encoded}/toggle").status_code == 200
+    assert client.post(f"/api/v1/settings/models/{encoded}/toggle-vision").status_code == 200
+    assert client.post(f"/api/v1/settings/models/{encoded}/delete").status_code == 200
+    names = {m["name"] for m in client.get("/api/v1/settings").json()["models"]}
+    assert name not in names

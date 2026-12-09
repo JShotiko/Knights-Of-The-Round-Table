@@ -152,3 +152,35 @@ Reasoning here.'''
     assert p.parse_ok is True
     assert p.position == "X"
     assert "Reasoning here" in p.free_text
+
+
+@pytest.mark.parametrize("raw, expected", [
+    ("true", True), ("True", True), ("false", False), ("False", False),
+    ("no", False), ("yes", False), (1, False), (True, True), (False, False),
+])
+def test_agree_flag_only_true_counts_as_agreement(raw, expected) -> None:
+    """bool("false") is True in Python — a model that quotes the boolean must
+    not be counted as agreeing (that can fake a consensus)."""
+    import json
+    payload = {"position": "X", "agree_with_consensus": raw, "confidence": 5}
+    p = parse_contribution(f"```json\n{json.dumps(payload)}\n```")
+    assert p.agree_with_consensus is expected
+
+
+@pytest.mark.parametrize("raw, expected", [
+    ("8/10", 0), ("eight", 0), ("7", 7), (7.6, 7), (None, 0), (99, 10), (-3, 0),
+])
+def test_confidence_bad_values_do_not_crash(raw, expected) -> None:
+    import json
+    payload = {"position": "X", "agree_with_consensus": True, "confidence": raw}
+    p = parse_contribution(f"```json\n{json.dumps(payload)}\n```")
+    assert p.parse_ok
+    assert p.confidence == expected
+
+
+@pytest.mark.parametrize("fence", ["```JSON\n", "```\n", "``` json\n", "```Json\n"])
+def test_fence_variants_parse(fence) -> None:
+    content = fence + '{"position": "Rust", "agree_with_consensus": true, "confidence": 8}\n```'
+    p = parse_contribution(content)
+    assert p.parse_ok
+    assert p.position == "Rust"

@@ -32,6 +32,9 @@ def _build_transcript(
     for i, round_contribs in enumerate(rounds, start=1):
         parts.append(f"=== Round {i} ===")
         for c in round_contribs:
+            if not c.position:
+                parts.append(f"[{c.member_id}] (no response this round)\n")
+                continue
             vote = "AGREE" if c.agree_with_consensus else "DISAGREE"
             dissent = f' — dissent: "{c.dissent_reason}"' if c.dissent_reason else ""
             parts.append(
@@ -60,6 +63,8 @@ def _build_chair_prompt(
         final_round = rounds[-1]
         final_section = ["Final positions:"]
         for c in final_round:
+            if not c.position:
+                continue  # failed member: not a position, not a minority view
             real = member_id_to_real_model.get(c.member_id, c.member_id)
             vote = "agree" if c.agree_with_consensus else "disagree"
             final_section.append(

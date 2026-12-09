@@ -233,3 +233,23 @@ def test_render_vision_summaries_includes_each_source_and_summary() -> None:
     assert "Specification table" in block
     # And it tells the council to treat the descriptions as binding context.
     assert "binding factual context" in block
+
+
+@pytest.mark.asyncio
+async def test_describe_one_actually_sends_the_image_to_a_real_provider() -> None:
+    """Regression: describe_one used PreparedInput(mode="native") with the image
+    in .images, but providers only read .images outside native mode — so the
+    vision model never saw the picture and invented a description."""
+    from unittest.mock import MagicMock
+    from knights.providers.claude import ClaudeProvider
+    from tests.test_provider_claude import _FakeStream, _delta_event
+
+    fake_client = MagicMock()
+    fake_client.messages.stream = MagicMock(return_value=_FakeStream([_delta_event("a cat")]))
+    provider = ClaudeProvider(client=fake_client, model="claude-x", pricing={})
+    image = VisionImage(data=b"\x89PNG-bytes", mime="image/png", source="upload: a.png")
+
+    await describe_one(provider=provider, user_query="What is it?", image=image)
+
+    content = fake_client.messages.stream.call_args.kwargs["messages"][0]["content"]
+    assert any(block["type"] == "image" for block in content)

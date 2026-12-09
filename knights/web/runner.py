@@ -348,6 +348,10 @@ async def run_session(
             db.set_session_status(session.id, status="cancelled", stop_reason="cancelled", total_cost_usd=total_cost)
             await bus.push({"event": "session_finished", "data": {"reason": "cancelled"}})
             return
+        failed0 = {
+            mid for mid, r in zip(member_map.keys(), results0)
+            if isinstance(r, BaseException)
+        }
         first_opinions = db.list_first_opinions(session.id)
         db.index_session_search(session.id)
         # Enrich the round-0 finished event with the persisted first-opinion
@@ -377,7 +381,7 @@ async def run_session(
         # "(initial answer)" instead of a misleading "(vote: disagree, confidence 5)".
         last_contribs: dict[str, dict] = {
             mid: {
-                "position": next(
+                "position": "" if mid in failed0 else next(
                     (op.content for op in first_opinions if op.member_id == mid), ""
                 ),
                 "agree_with_consensus": False,
@@ -492,6 +496,16 @@ async def run_session(
                 total_cost += sum(c.cost_usd for c in round_contribs)
                 db.increment_session_rounds(session.id, round_index)
 
+                if not any(c.position for c in round_contribs):
+                    # Every member errored or sent unparseable output. Empty
+                    # positions would otherwise compare as "unchanged" and
+                    # end the debate as stagnated with a chair call on nothing.
+                    bus.current_round = None
+                    msg = f"all members failed in round {round_index}"
+                    db.set_session_status(session.id, status="failed", stop_reason=msg, total_cost_usd=total_cost)
+                    await bus.push({"event": "session_failed", "data": {"message": msg}})
+                    return
+
                 # Stop-check member set: exclude the devil's-advocate from BOTH
                 # consensus and stagnation. The DA's job is to keep dissenting,
                 # so they'd block consensus forever; conversely, a DA whose
@@ -500,10 +514,14 @@ async def run_session(
                 non_da_contribs_dict = {
                     mid: c for mid, c in contribs_dict.items() if mid != da_member_id
                 }
-                current_positions = {mid: c.position for mid, c in non_da_contribs_dict.items()}
+                # Voters = members that actually answered. A failed member's
+                # stub (empty position, agree=False) must not block consensus
+                # forever, but a majority of the council must still be alive.
+                voters = {mid: c for mid, c in non_da_contribs_dict.items() if c.position}
+                current_positions = {mid: c.position for mid, c in voters.items()}
                 all_agree = (
-                    len(non_da_contribs_dict) > 0
-                    and all(c.agree_with_consensus for c in non_da_contribs_dict.values())
+                    len(voters) * 2 > len(non_da_contribs_dict)
+                    and all(c.agree_with_consensus for c in voters.values())
                 )
 
                 stop_check = "continue"
@@ -593,7 +611,7 @@ async def run_session(
                 prev_positions = current_positions
 
         # ----- Synthesis if not consensus -----
-        if stop_reason != "consensus":
+        if stop_reason not in ("consensus", "cancelled"):
             # session.chair_model wins if set (e.g. via rerun, which copies
             # the original session's chair); otherwise fall back to the live
             # settings, then to the first council member as last resort.

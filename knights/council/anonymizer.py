@@ -28,9 +28,11 @@ def render_peer_context(
     lines: list[str] = []
     if self_id in last_contributions:
         s = last_contributions[self_id]
+        if not s.get("position"):
+            lines.append("You: (you gave no answer last round)")
         # `confidence is None` signals "no prior vote yet" (round 0 → round 1)
         # and suppresses the misleading "(vote: disagree, confidence 5)" tail.
-        if s.get("confidence") is None:
+        elif s.get("confidence") is None:
             lines.append(f"You: {s.get('position', '')} (initial answer)")
         else:
             vote = "agree" if s.get("agree_with_consensus") else "disagree"
@@ -46,6 +48,11 @@ def render_peer_context(
     for mid, label in peer_items:
         c = last_contributions.get(mid)
         if c is None:
+            continue
+        # Empty position = provider error or unparseable reply. Its
+        # dissent_reason holds the raw error, which can name the real model.
+        if not c.get("position"):
+            lines.append(f"Member {label}: (no response this round)")
             continue
         if c.get("confidence") is None:
             lines.append(

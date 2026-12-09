@@ -3,6 +3,7 @@ import asyncio
 import mimetypes
 import re
 from pathlib import Path
+from urllib.parse import urlsplit
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import HTMLResponse, PlainTextResponse, RedirectResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
@@ -21,6 +22,14 @@ from knights.web.sse import sse_stream
 # tags (`qwen3:8b`) and OpenRouter `vendor/model[:tag]` ids
 # (`deepseek/deepseek-chat-v3.1:free`).
 _MODEL_NAME_RE = re.compile(r"^[A-Za-z0-9._:/-]+$")
+
+LOOPBACK_HOSTS = frozenset({"127.0.0.1", "localhost", "::1"})
+_SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
+
+
+def _hostname(value: str) -> str | None:
+    """Hostname from an Origin ("http://[::1]:5173") or Host ("127.0.0.1:7777")."""
+    return urlsplit(value if "://" in value else "//" + value).hostname
 
 # --------------------------------------------------------------------------
 # Objective-majority computation per round.
@@ -264,8 +273,30 @@ def build_app(
     secrets: dict[str, str],
     pricing: dict[str, ModelPrice],
     data_dir: Path | None = None,
+    allowed_hosts: frozenset[str] | None = None,
 ) -> FastAPI:
+    """allowed_hosts: hostnames the Host header may carry (main.py passes the
+    loopback names). None skips the Host check, e.g. for TestClient's
+    "testserver"; cross-site writes are refused either way."""
     app = FastAPI(title="Knights of the Round Table")
+    origin_hosts = allowed_hosts or LOOPBACK_HOSTS
+
+    # There is no auth (single-user localhost), so refuse what a browser
+    # sends on another site's behalf: cross-site writes (they'd spend your
+    # API credit or change keys) and requests whose Host is a foreign domain
+    # rebound to 127.0.0.1 (DNS rebinding, which would let it read replies).
+    @app.middleware("http")
+    async def _same_origin_only(request: Request, call_next):
+        if allowed_hosts is not None and _hostname(request.headers.get("host", "")) not in allowed_hosts:
+            return PlainTextResponse("Invalid Host header", status_code=400)
+        origin = request.headers.get("origin")
+        if (
+            request.method not in _SAFE_METHODS
+            and origin is not None
+            and _hostname(origin) not in origin_hosts
+        ):
+            return PlainTextResponse("Cross-site request refused", status_code=403)
+        return await call_next(request)
     state = AppState(
         db=db,
         settings=settings,
@@ -550,7 +581,7 @@ def build_app(
             "pending_candidates": pending_candidates,
         }
 
-    @app.post("/api/v1/settings/models/{name}/toggle")
+    @app.post("/api/v1/settings/models/{name:path}/toggle")
     def api_toggle_model(name: str, request: Request) -> dict:
         from dataclasses import replace as _replace
         live = request.app.state.knights
@@ -562,7 +593,7 @@ def build_app(
         live.replace_settings(Settings(models=new_models, council=live.settings.council), persist=True)
         return {"ok": True, "enabled": not cfg.enabled}
 
-    @app.post("/api/v1/settings/models/{name}/toggle-vision")
+    @app.post("/api/v1/settings/models/{name:path}/toggle-vision")
     def api_toggle_vision(name: str, request: Request) -> dict:
         """Flip the per-model vision flag. Lets the user mark a specific
         Ollama model (e.g. `llama3.2-vision:11b`) as vision-capable without
@@ -609,7 +640,7 @@ def build_app(
         live.replace_settings(Settings(models=new_models, council=live.settings.council), persist=True)
         return {"ok": True}
 
-    @app.post("/api/v1/settings/models/{name}/delete")
+    @app.post("/api/v1/settings/models/{name:path}/delete")
     def api_delete_model(name: str, request: Request) -> dict:
         from dataclasses import replace as _replace
         live = request.app.state.knights
@@ -1022,6 +1053,12 @@ def build_app(
         bus = runner.get_bus(session_id)
         if bus is not None:
             bus.request_cancel()
+        else:
+            # No runner owns it (server restarted mid-debate): nothing will
+            # ever finish it, so end it here or it stays undeletable.
+            live.db.mark_running_interrupted(
+                session_id, status="cancelled", stop_reason="cancelled",
+            )
         return {"ok": True}
 
     @app.delete("/api/v1/sessions/{session_id}")
